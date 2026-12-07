@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build command for Cloudflare Pages:  npm run build:cloudflare
+# Build command for Cloudflare (Workers Builds or Pages):  npm run build:cloudflare
 #
 # 1. Pushes the Convex functions and schema to the PRODUCTION Convex deployment
 #    (using CONVEX_DEPLOY_KEY, a secret set in Cloudflare).
@@ -9,16 +9,17 @@
 # refused, so unreviewed code can never reach the live database.
 set -euo pipefail
 
-BRANCH="${CF_PAGES_BRANCH:-}"
+# Workers Builds sets WORKERS_CI_BRANCH; Pages sets CF_PAGES_BRANCH.
+BRANCH="${WORKERS_CI_BRANCH:-${CF_PAGES_BRANCH:-}}"
 if [ -n "$BRANCH" ] && [ "$BRANCH" != "main" ]; then
   echo "Refusing to build branch '$BRANCH': only 'main' is deployed (it updates the live database)."
-  echo "Turn off preview deployments in Cloudflare Pages → Settings → Builds → Branch control."
+  echo "Turn off builds for non-production branches in Cloudflare → your app → Settings → Builds."
   exit 1
 fi
 
 if [ -z "${CONVEX_DEPLOY_KEY:-}" ]; then
-  echo "CONVEX_DEPLOY_KEY is not set. Add it in Cloudflare Pages → Settings → Variables and Secrets"
-  echo "(type: Secret, environment: Production). See README → 'Go live'."
+  echo "CONVEX_DEPLOY_KEY is not set. Add it in Cloudflare → your app → Settings → Builds →"
+  echo "Variables and secrets (as a Secret). See README → 'Go live'."
   exit 1
 fi
 

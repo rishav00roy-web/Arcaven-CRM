@@ -5,7 +5,7 @@ timeline, and invoice PDFs. Everything is entered by hand. There is no email
 sending, no invoice generation and no automations.
 
 **How it's built, in one paragraph:** the website is a set of plain web pages
-(Next.js, built as a static site) hosted free on **Cloudflare Pages**. The pages
+(Next.js, built as a static site) hosted free on **Cloudflare** (Workers static assets). The pages
 talk to **Convex**, which holds the database, the logins and the invoice files.
 Every Convex function first checks "is this person signed in, and on the team
 list?" and refuses everyone else, so finding the website gets a stranger nothing.
@@ -49,28 +49,33 @@ Convex gives every project two databases: **Development** (for testing) and
 3. Go to **Settings → Environment Variables** and add three variables:
    - `JWT_PRIVATE_KEY`: paste the first value (one long line starting `-----BEGIN PRIVATE KEY-----`)
    - `JWKS`: paste the second value (starts `{"keys":`)
-   - `SITE_URL`: `https://arcaven-crm.pages.dev` (change it later if you use another address)
+   - `SITE_URL`: the website address. Use `https://example.com` for now and fix it after Part B, step 5.
 4. Still in Production, go to **Settings → URL & Deploy Key** and click **Generate
    Production Deploy Key**. Copy it (it starts with `prod:`). Treat it like a password.
 
-### Part B: Cloudflare Pages
+### Part B: Cloudflare
 
-1. In Cloudflare: **Workers & Pages → Create → Pages → Connect to Git**, and pick
+1. In the Cloudflare dashboard, click **Create app** (or **Workers & Pages →
+   Create application**), then **Import a repository**. Connect GitHub and pick
    **Arcaven-CRM**.
 2. Settings:
-   - **Project name:** `arcaven-crm`, which gives the address `arcaven-crm.pages.dev`
-   - **Production branch:** `main`
-   - **Framework preset:** None
+   - **Project name:** `arcaven-crm`
    - **Build command:** `npm run build:cloudflare`
-   - **Build output directory:** `out`
-3. **Environment variables → Add**:
-   - Name `CONVEX_DEPLOY_KEY`, value = the `prod:` key from Part A, click **Encrypt**
-     so it's stored as a secret.
-4. Click **Save and Deploy**. The build first updates the live Convex database
-   (tables and functions), then builds the website.
-5. After the first deploy, go to **Settings → Builds → Branch control** and set
-   **Preview branches** to **None**. Only `main` should ever touch the live
-   database. The build script also refuses any other branch.
+   - **Deploy command:** `npx wrangler deploy`
+   - **Production branch:** `main`
+3. Open **Advanced settings → Build variables and secrets → Add**:
+   - Name `CONVEX_DEPLOY_KEY`, value = the `prod:` key from Part A, type **Secret**.
+4. Click **Deploy**. The build first updates the live Convex database (tables
+   and functions), then builds the website and publishes it.
+5. Your address appears at the top of the app page, like
+   `https://arcaven-crm.<your-name>.workers.dev`. Put that exact address in
+   Convex as `SITE_URL` (Part A, step 3).
+6. Under **Settings → Builds**, turn **off** builds for non-production branches.
+   Only `main` should ever touch the live database. The build script also
+   refuses any other branch.
+
+The site is plain files served by Cloudflare (see `wrangler.jsonc`). There's
+no server code, so Cloudflare's free-plan CPU limits don't apply to it.
 
 ### Part C: Add the team and sign in
 
@@ -80,7 +85,7 @@ Convex gives every project two databases: **Development** (for testing) and
    { "email": "rishav@arcaven.solutions", "fullName": "Rishav" }
    ```
    Repeat for each person.
-2. Open `https://arcaven-crm.pages.dev`, click **First time? Set your password**,
+2. Open your `workers.dev` address, click **First time? Set your password**,
    enter the email you just added, and choose a password (10+ characters).
 3. Tell the others to do the same with their own email. Only emails on the team
    list can set a password. Anyone else gets "This email isn't on the Arcaven
@@ -154,8 +159,8 @@ Step 6 of the build adds a weekly automatic backup.
 
 - **Convex free plan:** generous for 4 people (thousands of clients, hundreds
   of invoice PDFs). Convex emails you if usage gets close to a limit.
-- **Cloudflare Pages free plan** allows business use, with unlimited requests
-  for a static site like this one.
+- **Cloudflare free plan** allows business use. Requests for static files (all
+  this site is) are free and unlimited.
 - The Convex production deployment in this project runs in **US East**.
   That's fine for a small team. Pages still load quickly from India.
 
@@ -187,7 +192,8 @@ convex/access.test.ts     tests
 src/app/login/            sign-in page
 src/app/(app)/            signed-in pages (clients, account)
 src/components/AppShell.tsx  sidebar / mobile bar, login check
-public/_headers           security headers for Cloudflare Pages
-scripts/cloudflare-build.sh   Cloudflare build (main branch only)
+public/_headers           security headers (Cloudflare reads this file)
+wrangler.jsonc            Cloudflare settings: serve the ./out folder
+scripts/cloudflare-build.sh   Cloudflare build command (main branch only)
 scripts/generate-auth-keys.mjs  login keys for Convex
 ```
