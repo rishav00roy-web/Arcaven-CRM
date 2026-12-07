@@ -1,0 +1,23 @@
+# dependencies
+node_modules/
+
+# Next.js build output
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# environment files: never commit real keys
+.env
+.env.local
+.env.*.local
+.env.backup
+
+# backups contain client data and invoices: never commit them
+backups/
+
+# misc
+.DS_Store
+npm-debug.log*
+.vercel
+.wrangler/
