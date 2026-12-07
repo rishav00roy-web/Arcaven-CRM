@@ -32,9 +32,10 @@ function assertPublicSupabaseKey() {
 
 function jwtRole(token: string): string | undefined {
   const parts = token.split(".");
-  if (parts.length !== 3) return undefined;
+  const payloadPart = parts[1];
+  if (parts.length !== 3 || !payloadPart) return undefined;
   try {
-    const payload = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
+    const payload = JSON.parse(Buffer.from(payloadPart, "base64url").toString("utf8"));
     return typeof payload.role === "string" ? payload.role : undefined;
   } catch {
     return undefined;
