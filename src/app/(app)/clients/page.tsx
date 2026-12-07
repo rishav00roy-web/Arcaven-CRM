@@ -9,8 +9,8 @@ export default function ClientsPage() {
   return (
     <>
       <PageHeader title="Clients" />
-      <EmptyState title={`You're in, ${member.full_name.split(" ")[0]}.`}>
-        Login and access rules are working. The client list arrives in the next step.
+      <EmptyState title={`You're in, ${member.fullName.split(" ")[0]}.`}>
+        Login and access checks are working. The client list arrives in the next step.
       </EmptyState>
     </>
   );

@@ -4,201 +4,190 @@ A simple internal CRM for the 4-person Arcaven Solutions team: clients, a notes
 timeline, and invoice PDFs. Everything is entered by hand. There is no email
 sending, no invoice generation and no automations.
 
-**How it's built, in one paragraph:** the app is a set of plain web pages
-(Next.js, built as a static site) hosted free on Cloudflare Pages. The pages
-talk straight to Supabase, which holds the database, the logins and the invoice
-files. Supabase's Row Level Security decides who can see and change what, so
-even someone who finds the site can't read anything without a team login.
-There is no server code, so there's no secret key anywhere in the app.
+**How it's built, in one paragraph:** the website is a set of plain web pages
+(Next.js, built as a static site) hosted free on **Cloudflare Pages**. The pages
+talk to **Convex**, which holds the database, the logins and the invoice files.
+Every Convex function first checks "is this person signed in, and on the team
+list?" and refuses everyone else, so finding the website gets a stranger nothing.
+The browser only ever gets the public Convex address. The secret deploy key lives
+only in Cloudflare's build settings.
 
 ---
 
 ## Contents
 
-1. [One-time setup](#one-time-setup)
-2. [Run it on your computer](#run-it-on-your-computer)
-3. [Managing the team](#managing-the-team)
-4. [Deploying](#deploying)
-5. [Backups](#backups)
-6. [Things to know about the free plans](#things-to-know-about-the-free-plans)
-7. [Testing the database rules](#testing-the-database-rules)
-8. [Where things are](#where-things-are)
+1. [Go live (first time)](#go-live-first-time)
+2. [Managing the team](#managing-the-team)
+3. [Working on the code on your computer](#working-on-the-code-on-your-computer)
+4. [Backups](#backups)
+5. [Things to know about the free plans](#things-to-know-about-the-free-plans)
+6. [Tests](#tests)
+7. [Where things are](#where-things-are)
 
 ---
 
-## One-time setup
+## Go live (first time)
 
-You need: a free [Supabase](https://supabase.com) account, and
-[Node.js](https://nodejs.org) 20.9 or newer (22 recommended) on your computer.
+About 15 minutes. You need the Convex project ("ARCAVEN CRM"), a Cloudflare
+account, and [Node.js](https://nodejs.org) 20.9+ on your computer for one command.
 
-### 1. Create the Supabase project
+### Part A: Convex production settings
 
-1. In Supabase, click **New project**.
-2. Name it `arcaven-crm`, choose a strong database password and **save it in
-   your password manager** (backups need it).
-3. Region: **South Asia (Mumbai)**, closest to the team.
-4. Wait a minute for it to finish setting up.
+Convex gives every project two databases: **Development** (for testing) and
+**Production** (the live one). The website uses **Production**.
 
-### 2. Switch off public signup
+1. **Create the login keys.** On your computer:
+   ```bash
+   git clone https://github.com/rishav00roy-web/Arcaven-CRM.git
+   cd Arcaven-CRM
+   node scripts/generate-auth-keys.mjs
+   ```
+   It prints two values, `JWT_PRIVATE_KEY` and `JWKS`. Keep the window open.
+   Don't save them anywhere else.
+2. In the **Convex dashboard**, open ARCAVEN CRM and switch the deployment
+   picker at the top from *Development* to **Production** (create it if asked).
+3. Go to **Settings → Environment Variables** and add three variables:
+   - `JWT_PRIVATE_KEY`: paste the first value (one long line starting `-----BEGIN PRIVATE KEY-----`)
+   - `JWKS`: paste the second value (starts `{"keys":`)
+   - `SITE_URL`: `https://arcaven-crm.pages.dev` (change it later if you use another address)
+4. Still in Production, go to **Settings → URL & Deploy Key** and click **Generate
+   Production Deploy Key**. Copy it (it starts with `prod:`). Treat it like a password.
 
-Only the 4 of you should ever have logins.
+### Part B: Cloudflare Pages
 
-1. Go to **Authentication → Sign In / Providers** (on older dashboards:
-   *Authentication → Providers* and *Authentication → Settings*).
-2. Turn **off** "Allow new users to sign up".
-3. Keep the **Email** provider turned **on** (that's how you sign in).
+1. In Cloudflare: **Workers & Pages → Create → Pages → Connect to Git**, and pick
+   **Arcaven-CRM**.
+2. Settings:
+   - **Project name:** `arcaven-crm`, which gives the address `arcaven-crm.pages.dev`
+   - **Production branch:** `main`
+   - **Framework preset:** None
+   - **Build command:** `npm run build:cloudflare`
+   - **Build output directory:** `out`
+3. **Environment variables → Add**:
+   - Name `CONVEX_DEPLOY_KEY`, value = the `prod:` key from Part A, click **Encrypt**
+     so it's stored as a secret.
+4. Click **Save and Deploy**. The build first updates the live Convex database
+   (tables and functions), then builds the website.
+5. After the first deploy, go to **Settings → Builds → Branch control** and set
+   **Preview branches** to **None**. Only `main` should ever touch the live
+   database. The build script also refuses any other branch.
 
-Even if signup were switched on by mistake, a stranger who signs up still sees
-nothing, because the database only lets in people on the team list (step 5).
+### Part C: Add the team and sign in
 
-### 3. Create the database tables
+1. In the Convex dashboard (**Production**), open **Functions → admin →
+   addTeamMember**, fill in the arguments and click **Run**:
+   ```json
+   { "email": "rishav@arcaven.solutions", "fullName": "Rishav" }
+   ```
+   Repeat for each person.
+2. Open `https://arcaven-crm.pages.dev`, click **First time? Set your password**,
+   enter the email you just added, and choose a password (10+ characters).
+3. Tell the others to do the same with their own email. Only emails on the team
+   list can set a password. Anyone else gets "This email isn't on the Arcaven
+   team list".
 
-Pick **one** of these:
-
-**Option A: copy and paste (no tools needed)**
-
-1. In Supabase, open **SQL Editor → New query**.
-2. Open each file in [`supabase/migrations`](supabase/migrations) **in name
-   order**, paste its contents, and click **Run**:
-   1. `20261207000100_schema.sql`: tables
-   2. `20261207000200_security.sql`: access rules
-   3. `20261207000300_client_actions.sql`: Mark emailed / Mark replied
-   4. `20261207000400_invoice_storage.sql`: private invoice bucket
-3. Each one should say "Success. No rows returned."
-
-**Option B: Supabase CLI**
-
-```bash
-npx supabase login
-npx supabase link --project-ref YOUR_PROJECT_REF   # the part before .supabase.co
-npx supabase db push
-```
-
-### 4. Create the 4 logins
-
-For each person:
-
-1. **Authentication → Users → Add user → Create new user**.
-2. Enter their email and a temporary password.
-3. Tick **Auto Confirm User**.
-4. Click **Create user**.
-
-Send each person their temporary password privately (not in the same message
-as the site address). They can change it in the app under **Account**.
-
-### 5. Add them to the team list
-
-1. Open [`supabase/add_team_members.sql`](supabase/add_team_members.sql).
-2. Change the names and emails to the real ones.
-3. Paste it into **SQL Editor** and click **Run**.
-4. The result should list all 4 people. Anyone missing either has no login yet
-   or their email has a typo.
-
-### 6. Connect the app
-
-1. In Supabase, open **Project Settings → API** (or **API Keys**).
-2. Copy `.env.example` to a new file called `.env.local`.
-3. Fill in:
-   - `NEXT_PUBLIC_SUPABASE_URL`: the **Project URL**
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`: the **anon public** key (or the
-     **publishable** key, starting `sb_publishable_`)
-
-> **Never** use the `service_role` / secret key (`sb_secret_…`) here. The build
-> refuses to run if you do. That key can do anything, ignoring every access rule.
-
----
-
-## Run it on your computer
-
-```bash
-npm install
-npm run dev
-```
-
-Open <http://localhost:3000> and sign in with one of the logins from step 4.
-
-The first time you run `npm install`, commit the `package-lock.json` file it
-creates. That keeps every build using exactly the same package versions.
+After this, every change merged into `main` goes live automatically.
 
 ---
 
 ## Managing the team
 
-**Add someone:** create their login (setup step 4), then add them to
-`supabase/add_team_members.sql` and run it again.
+All of these are run in the Convex dashboard, **Production** deployment,
+**Functions → admin**. The website itself can't add or remove people.
 
-**Remove someone:**
-1. In **SQL Editor** run
-   `delete from public.team_members where email = 'person@example.com';`
-   Their access stops immediately. Clients they owned keep their data with no
-   owner, and their notes stay without an author name.
-2. In **Authentication → Users**, delete their login too.
+| Task | Function | Arguments |
+| --- | --- | --- |
+| Add someone (or rename) | `addTeamMember` | `{ "email": "...", "fullName": "..." }` |
+| Remove someone's access | `removeTeamMember` | `{ "email": "..." }` |
+| Reset a forgotten password | `resetPassword` | `{ "email": "...", "newPassword": "temporary-password-123" }` |
 
-**Reset a forgotten password:** in **SQL Editor** run (change both values):
-
-```sql
-update auth.users
-set encrypted_password = extensions.crypt('NEW-TEMPORARY-PASSWORD', extensions.gen_salt('bf'))
-where email = 'person@example.com';
-```
-
-Then tell them the temporary password privately, and ask them to change it under
-**Account**.
+- **Removing** someone signs them out everywhere straight away. Their name stays
+  on old notes. Add them again later with `addTeamMember` to restore access.
+- **Resetting** signs them out everywhere. Tell them the temporary password
+  privately and ask them to change it under **Account**.
+- Everyone can change their own password under **Account**.
 
 ---
 
-## Deploying
+## Working on the code on your computer
 
-Full steps (Cloudflare Pages + the `arcaven.of.to` address) come with step 6 of
-the build. In short: Cloudflare Pages builds with `npm run build` and serves the
-`out` folder, with the two `NEXT_PUBLIC_…` values set in its settings.
+```bash
+npm install
+npx convex dev      # 1st terminal: logs in, links the Development deployment,
+                    # writes .env.local, and keeps functions in sync
+npm run dev         # 2nd terminal: the website at http://localhost:3000
+```
+
+The first time, the Development deployment also needs login keys. Either run
+`npx @convex-dev/auth` (it sets them up for you), or run
+`node scripts/generate-auth-keys.mjs` and add `JWT_PRIVATE_KEY`, `JWKS` and
+`SITE_URL=http://localhost:3000` under the Development deployment's environment
+variables. Then add yourself with `admin:addTeamMember` in the Development
+deployment.
+
+Commit the `package-lock.json` and the `convex/_generated` folder that these
+commands create.
 
 ---
 
 ## Backups
 
-Coming in step 6: one script that saves the whole database and every invoice
-PDF into a dated folder on your computer, plus an optional weekly automatic
-backup. Until then: Supabase's free plan **does not make backups for you**.
+Convex can export **everything** (all tables plus the invoice PDFs) into one zip:
+
+```bash
+npx convex export --prod --include-file-storage --path backups/arcaven-crm-$(date +%F).zip
+```
+
+(Run it from the project folder while logged in to Convex, or with
+`CONVEX_DEPLOY_KEY=prod:...` in front of it.) Keep the zip somewhere safe and
+private. It contains client details and invoices. The `backups/` folder is
+never committed to git.
+
+To restore into a deployment: `npx convex import --prod --replace backups/<file>.zip`
+(this **replaces** the data, so be sure).
+
+Step 6 of the build adds a weekly automatic backup.
 
 ---
 
 ## Things to know about the free plans
 
-- **Supabase pauses free projects after 7 days with no activity.** With 4
-  people using the CRM daily this won't happen, but it can over a long holiday.
-  If the app says it can't reach the server, open the Supabase dashboard and
-  click **Restore project**. The weekly backup (step 6) also keeps it awake.
-- **Supabase free limits:** 500 MB database and 1 GB of files. That's thousands
-  of clients and hundreds of invoice PDFs at 5 MB each (usually far smaller).
-- **Cloudflare Pages free plan** allows business use, with unlimited
-  requests to a static site like this one.
+- **Convex free plan:** generous for 4 people (thousands of clients, hundreds
+  of invoice PDFs). Convex emails you if usage gets close to a limit.
+- **Cloudflare Pages free plan** allows business use, with unlimited requests
+  for a static site like this one.
+- The Convex production deployment in this project runs in **US East**.
+  That's fine for a small team. Pages still load quickly from India.
 
 ---
 
-## Testing the database rules
+## Tests
 
-`npm run test:db` creates a throwaway local Postgres, applies the migrations and
-checks the access rules: team members can do everything, a stranger with a
-login sees nothing, logged-out visitors are blocked, Mark emailed and Mark replied
-only move a client forward, a client with invoices can't be deleted, and more.
+```bash
+npm test
+```
 
-It needs PostgreSQL 15+ installed (`initdb`, `pg_ctl`, `psql`) and must run as a
-normal user, not root.
+Runs the Convex function tests in `convex/*.test.ts`: logged-out visitors and
+strangers are refused everywhere, removed members are locked out, Mark emailed /
+Mark replied only move a client forward and log one entry, clients with invoices
+can't be deleted, only authors can delete their notes, and bad input is rejected.
 
 ---
 
 ## Where things are
 
 ```
-supabase/migrations/        database tables, access rules, functions (run in order)
-supabase/add_team_members.sql   adds the team to the access list
-src/app/login/              sign-in page
-src/app/(app)/              signed-in pages (clients, account)
-src/components/AppShell.tsx sidebar / mobile bar, login check
-src/lib/supabase.ts         the Supabase connection (public key only)
-src/lib/auth.tsx            login state and team-list check
-public/_headers             security headers for Cloudflare Pages
-tests/sql/                  database rule tests
-scripts/test-db.sh          runs the database tests
+convex/schema.ts          the database tables
+convex/lib/access.ts      THE access rule (signed in + on the team list)
+convex/auth.ts            login; only team-list emails can set a password
+convex/admin.ts           add/remove people, reset passwords (dashboard only)
+convex/clients.ts         clients, Mark emailed / Mark replied
+convex/activities.ts      notes timeline
+convex/access.test.ts     tests
+src/app/login/            sign-in page
+src/app/(app)/            signed-in pages (clients, account)
+src/components/AppShell.tsx  sidebar / mobile bar, login check
+public/_headers           security headers for Cloudflare Pages
+scripts/cloudflare-build.sh   Cloudflare build (main branch only)
+scripts/generate-auth-keys.mjs  login keys for Convex
 ```
