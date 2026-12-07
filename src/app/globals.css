@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+/* Arcaven colours: navy text, #0A7AB9 accent, quiet greys. */
+@theme {
+  --color-navy-950: #071427;
+  --color-navy-900: #0b1f3a;
+  --color-navy-700: #2a3f5f;
+  --color-navy-500: #5b6b82;
+  --color-navy-300: #a7b2c2;
+
+  --color-accent: #0a7ab9;
+  --color-accent-hover: #08669b;
+  --color-accent-soft: #e6f2f9;
+
+  --color-surface: #ffffff;
+  --color-canvas: #f6f8fb;
+  --color-line: #e3e8ef;
+
+  --color-danger: #c4342d;
+  --color-danger-soft: #fdeceb;
+  --color-warning: #a35d00;
+  --color-warning-soft: #fff4e0;
+  --color-success: #1f7a4d;
+  --color-success-soft: #e7f5ee;
+
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    "Noto Sans", sans-serif;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-navy-900);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* One clear focus ring for keyboard users everywhere. */
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
