@@ -8,23 +8,31 @@
   },
   "scripts": {
     "dev": "next dev",
+    "dev:convex": "convex dev",
     "build": "next build",
-    "start": "npx serve@14 out",
-    "typecheck": "tsc --noEmit",
-    "test:db": "bash scripts/test-db.sh"
+    "build:cloudflare": "bash scripts/cloudflare-build.sh",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p convex",
+    "test": "vitest run",
+    "auth-keys": "node scripts/generate-auth-keys.mjs"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.50.0",
+    "@auth/core": "^0.41.1",
+    "@convex-dev/auth": "~0.0.96",
+    "convex": "^1.40.0",
+    "convex-helpers": "^0.1.90",
     "next": "^16.0.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
+    "@edge-runtime/vm": "^5.0.0",
     "@tailwindcss/postcss": "^4.1.0",
     "@types/node": "^22.0.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "convex-test": "~0.0.38",
     "tailwindcss": "^4.1.0",
-    "typescript": "^5.9.0"
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
   }
 }

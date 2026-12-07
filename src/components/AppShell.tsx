@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { LogOutIcon, UserIcon, UsersIcon } from "@/components/icons";
-import { Button, ErrorState, FullPageSpinner, Notice, Wordmark, cx } from "@/components/ui";
+import { Button, FullPageSpinner, Notice, Wordmark, cx } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 
 const NAV = [
@@ -16,12 +16,11 @@ const NAV = [
  * Wraps every signed-in page: checks the login and team membership, then
  * shows a sidebar on desktop and a bottom bar on phones.
  *
- * This is only for a smooth experience. The real protection is Row Level
- * Security in the database: without a valid team login, Supabase returns
- * no data at all.
+ * This is only for a smooth experience. The real protection is in the Convex
+ * functions: every one of them refuses callers who aren't signed-in team members.
  */
 export function AppShell({ children }: { children: ReactNode }) {
-  const { state, signOut, retry } = useAuth();
+  const { state, signOut } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
@@ -32,20 +31,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     return <FullPageSpinner />;
   }
 
-  if (state.status === "error") {
-    return (
-      <main className="mx-auto max-w-lg px-4 py-20">
-        <ErrorState message={state.message} onRetry={retry} />
-      </main>
-    );
-  }
-
   if (state.status === "not_member") {
     return (
       <main className="mx-auto max-w-md space-y-4 px-4 py-20">
-        <Notice tone="warning" title="No access yet">
-          You signed in as <strong>{state.email}</strong>, but this login isn&apos;t on the
-          Arcaven team list. Ask Rishav to add you.
+        <Notice tone="warning" title="No access">
+          This login isn&apos;t on the Arcaven team list, or its access was removed. Ask Rishav.
         </Notice>
         <Button onClick={() => void signOut()}>Sign out</Button>
       </main>
@@ -54,7 +44,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-dvh md:flex">
-      <Sidebar name={state.member.full_name} onSignOut={signOut} />
+      <Sidebar name={state.member.fullName} onSignOut={signOut} />
       <div className="flex min-w-0 flex-1 flex-col">
         <MobileTopBar />
         <main className="flex-1 px-4 pb-24 pt-5 md:px-8 md:pb-10 md:pt-8">{children}</main>

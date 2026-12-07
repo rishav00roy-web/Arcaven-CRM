@@ -1,149 +1,67 @@
 "use client";
 
-import type { Session } from "@supabase/supabase-js";
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
-import type { TeamMember } from "./database.types";
-import { supabase } from "./supabase";
+import { api } from "@convex/_generated/api";
+import { useAuthActions } from "@convex-dev/auth/react";
+import { ConvexError } from "convex/values";
+import { useConvexAuth, useQuery } from "convex/react";
+import { useCallback } from "react";
+
+export type Member = { _id: string; email: string; fullName: string };
 
 export type AuthState =
   | { status: "loading" }
   | { status: "signed_out" }
-  | { status: "not_member"; email: string }
-  | { status: "error"; message: string }
-  | { status: "ready"; member: TeamMember };
+  | { status: "not_member" }
+  | { status: "ready"; member: Member };
 
-type AuthContextValue = {
-  state: AuthState;
-  signOut: () => Promise<void>;
-  retry: () => void;
-};
-
-const AuthContext = createContext<AuthContextValue | null>(null);
-
-export function AuthProvider({ children }: { children: ReactNode }) {
-  // undefined = not checked yet, null = signed out
-  const [session, setSession] = useState<Session | null | undefined>(undefined);
-  const [state, setState] = useState<AuthState>({ status: "loading" });
-  const [attempt, setAttempt] = useState(0);
-
-  // 1. Track the login session.
-  useEffect(() => {
-    let active = true;
-    let unsubscribe = () => {};
-
-    try {
-      const client = supabase();
-      client.auth
-        .getSession()
-        .then(({ data, error }) => {
-          if (!active) return;
-          if (error) {
-            setState({ status: "error", message: error.message });
-            return;
-          }
-          setSession(data.session);
-        })
-        .catch((e: unknown) => {
-          if (active) setState({ status: "error", message: errorMessage(e) });
-        });
-
-      // Keep this callback synchronous: Supabase warns against awaiting other
-      // Supabase calls inside it.
-      const { data } = client.auth.onAuthStateChange((_event, next) => {
-        if (active) setSession(next);
-      });
-      unsubscribe = () => data.subscription.unsubscribe();
-    } catch (e) {
-      setState({ status: "error", message: errorMessage(e) });
-    }
-
-    return () => {
-      active = false;
-      unsubscribe();
-    };
-  }, []);
-
-  // 2. When the person changes, check they are on the team list.
-  //    (Token refreshes keep the same user id, so they don't re-run this.)
-  const userId = session === undefined ? undefined : (session?.user.id ?? null);
-  const email = session?.user.email ?? "";
-
-  useEffect(() => {
-    if (userId === undefined) return;
-    if (userId === null) {
-      setState({ status: "signed_out" });
-      return;
-    }
-
-    let active = true;
-    setState((prev) =>
-      prev.status === "ready" && prev.member.id === userId ? prev : { status: "loading" },
-    );
-
-    supabase()
-      .from("team_members")
-      .select("id, full_name, email, created_at")
-      .eq("id", userId)
-      .maybeSingle()
-      .then(({ data, error }) => {
-        if (!active) return;
-        if (error) {
-          setState({ status: "error", message: "Could not check your access: " + error.message });
-        } else if (!data) {
-          setState({ status: "not_member", email });
-        } else {
-          setState({ status: "ready", member: data });
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [userId, email, attempt]);
+/**
+ * Login state for the whole app:
+ *  - loading:    still checking
+ *  - signed_out: no login
+ *  - not_member: has a login but isn't on the team list (or was removed)
+ *  - ready:      signed in team member
+ */
+export function useAuth(): { state: AuthState; signOut: () => Promise<void> } {
+  const { isLoading, isAuthenticated } = useConvexAuth();
+  const me = useQuery(api.team.me, isAuthenticated ? {} : "skip");
+  const { signOut: convexSignOut } = useAuthActions();
 
   const signOut = useCallback(async () => {
-    await supabase().auth.signOut();
-  }, []);
+    await convexSignOut();
+  }, [convexSignOut]);
 
-  const retry = useCallback(() => {
-    // If we never got a session answer at all, start fresh.
-    if (session === undefined) {
-      window.location.reload();
-      return;
-    }
-    setState({ status: "loading" });
-    setAttempt((n) => n + 1);
-  }, [session]);
+  let state: AuthState;
+  if (isLoading) state = { status: "loading" };
+  else if (!isAuthenticated) state = { status: "signed_out" };
+  else if (me === undefined) state = { status: "loading" };
+  else if (me === null) state = { status: "not_member" };
+  else state = { status: "ready", member: me };
 
-  const value = useMemo(() => ({ state, signOut, retry }), [state, signOut, retry]);
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-}
-
-export function useAuth(): AuthContextValue {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth must be used inside <AuthProvider>");
-  return ctx;
+  return { state, signOut };
 }
 
 /** For pages inside the signed-in area, where the app shell guarantees a member. */
-export function useMember(): TeamMember {
+export function useMember(): Member {
   const { state } = useAuth();
   if (state.status !== "ready") throw new Error("useMember used outside the signed-in area");
   return state.member;
 }
 
+/** Turn any error from Convex into a sentence that's safe to show. */
 export function errorMessage(e: unknown): string {
-  if (e instanceof Error) return e.message;
-  if (typeof e === "object" && e !== null && "message" in e) {
-    return String((e as { message: unknown }).message);
+  if (e instanceof ConvexError) {
+    const data: unknown = e.data;
+    if (typeof data === "string") return data;
+    if (data && typeof data === "object" && "message" in data) return String((data as { message: unknown }).message);
   }
-  return "Something went wrong.";
+  const raw = e instanceof Error ? e.message : String(e ?? "");
+  if (/InvalidSecret|InvalidAccountId|Invalid credentials/i.test(raw)) return "Wrong email or password.";
+  if (/TooManyFailedAttempts|rate limit/i.test(raw)) return "Too many attempts. Wait a few minutes and try again.";
+  if (/Failed to fetch|NetworkError|WebSocket/i.test(raw)) {
+    return "Can't reach the server. Check your internet connection and try again.";
+  }
+  // Convex wraps server errors as "[CONVEX ...] ... Uncaught Error: <text>". Keep only the text.
+  const uncaught = raw.match(/Uncaught (?:Convex)?Error: ([^\n]+)/);
+  if (uncaught?.[1]) return uncaught[1];
+  return "Something went wrong. Please try again.";
 }

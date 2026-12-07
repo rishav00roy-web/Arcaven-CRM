@@ -1,11 +1,11 @@
 "use client";
 
+import { api } from "@convex/_generated/api";
+import { MIN_PASSWORD_LENGTH } from "@convex/lib/constants";
+import { useAction } from "convex/react";
 import { useState, type FormEvent } from "react";
 import { Button, Field, Input, Notice, PageHeader } from "@/components/ui";
 import { errorMessage, useAuth, useMember } from "@/lib/auth";
-import { supabase } from "@/lib/supabase";
-
-const MIN_PASSWORD = 10;
 
 export default function AccountPage() {
   const member = useMember();
@@ -19,14 +19,14 @@ export default function AccountPage() {
         <h2 className="text-sm font-semibold text-navy-900">Your details</h2>
         <dl className="mt-3 grid grid-cols-[6rem_1fr] gap-y-2 text-sm">
           <dt className="text-navy-500">Name</dt>
-          <dd className="text-navy-900">{member.full_name}</dd>
+          <dd className="text-navy-900">{member.fullName}</dd>
           <dt className="text-navy-500">Email</dt>
           <dd className="break-all text-navy-900">{member.email}</dd>
         </dl>
         <p className="mt-3 text-xs text-navy-500">To change your name or email, ask Rishav.</p>
       </section>
 
-      <ChangePassword email={member.email} />
+      <ChangePassword />
 
       <section className="rounded-lg border border-line bg-surface p-5">
         <h2 className="text-sm font-semibold text-navy-900">Sign out</h2>
@@ -39,7 +39,8 @@ export default function AccountPage() {
   );
 }
 
-function ChangePassword({ email }: { email: string }) {
+function ChangePassword() {
+  const changePassword = useAction(api.account.changePassword);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -53,24 +54,13 @@ function ChangePassword({ email }: { email: string }) {
     setDone(false);
 
     if (!current) return setError("Enter your current password.");
-    if (next.length < MIN_PASSWORD) return setError(`New password must be at least ${MIN_PASSWORD} characters.`);
+    if (next.length < MIN_PASSWORD_LENGTH)
+      return setError(`New password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
     if (next !== confirm) return setError("The two new passwords don't match.");
-    if (next === current) return setError("The new password is the same as the current one.");
 
     setSaving(true);
     try {
-      // Check the current password first, so an unlocked laptop isn't enough
-      // to change someone's password.
-      const check = await supabase().auth.signInWithPassword({ email, password: current });
-      if (check.error) {
-        setError("Your current password is wrong.");
-        return;
-      }
-      const { error: updateError } = await supabase().auth.updateUser({ password: next });
-      if (updateError) {
-        setError(updateError.message);
-        return;
-      }
+      await changePassword({ currentPassword: current, newPassword: next });
       setCurrent("");
       setNext("");
       setConfirm("");
@@ -85,6 +75,7 @@ function ChangePassword({ email }: { email: string }) {
   return (
     <section className="rounded-lg border border-line bg-surface p-5">
       <h2 className="text-sm font-semibold text-navy-900">Change password</h2>
+      <p className="mt-1 text-sm text-navy-500">This also signs you out on your other devices.</p>
       <form onSubmit={onSubmit} noValidate className="mt-3 space-y-4">
         {error && <Notice tone="error">{error}</Notice>}
         {done && <Notice tone="success">Password changed.</Notice>}
@@ -97,7 +88,7 @@ function ChangePassword({ email }: { email: string }) {
             onChange={(e) => setCurrent(e.target.value)}
           />
         </Field>
-        <Field label="New password" htmlFor="new-password" hint={`At least ${MIN_PASSWORD} characters.`}>
+        <Field label="New password" htmlFor="new-password" hint={`At least ${MIN_PASSWORD_LENGTH} characters.`}>
           <Input
             id="new-password"
             type="password"
