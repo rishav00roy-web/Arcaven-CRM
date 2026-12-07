@@ -1,7 +1,9 @@
 import {
   CLIENT_STATUSES,
   LIMITS,
+  MAX_SCORE,
   STATUS_LABELS,
+  isDateInRange,
   isEmail,
   normalizeEmail,
   websiteKey,
@@ -286,8 +288,12 @@ export function planImport(
     const rawScore = get("score");
     if (rawScore) {
       const m = rawScore.replace(",", ".").match(/-?\d+(\.\d+)?/);
-      if (m) score = Number(m[0]);
-      else details.push({ label: "Score (as given)", value: rawScore });
+      const value = m ? Number(m[0]) : undefined;
+      if (value !== undefined && Math.abs(value) <= MAX_SCORE) score = value;
+      else {
+        warn(`Score "${rawScore.slice(0, 40)}" isn't a usable number, so it was kept as a detail`);
+        details.push({ label: "Score (as given)", value: rawScore });
+      }
     }
 
     // Status: understands common words; the original text is kept if it says more.
@@ -312,8 +318,8 @@ export function planImport(
     ] as const) {
       const raw = get(field);
       const parsed = parseFlexibleDate(raw);
-      if (parsed === null) {
-        warn(`${label} "${raw}" isn't a date, so it was kept as a detail`);
+      if (parsed === null || (parsed && !isDateInRange(parsed))) {
+        warn(`${label} "${raw.slice(0, 40)}" isn't a usable date, so it was kept as a detail`);
         details.push({ label: `${label} (as given)`, value: raw });
       } else if (parsed) {
         dates[field] = parsed;
@@ -358,7 +364,11 @@ export function planImport(
       market: trimTo(get("market"), LIMITS.market),
       score,
       notes: trimTo(get("notes"), LIMITS.notes),
-      details: details.length ? dedupeDetails(details).slice(0, LIMITS.details) : undefined,
+      details: details.length
+        ? dedupeDetails(details)
+            .slice(0, LIMITS.details)
+            .map((d) => ({ label: d.label, value: d.value.slice(0, LIMITS.detailValue) }))
+        : undefined,
       status,
       ownerId,
       ...dates,

@@ -44,15 +44,39 @@ export const LIMITS = {
   details: 40,
 } as const;
 
-/** "https://www.Acme.com/shop?x=1" → "acme.com". Used to spot the same store twice. */
+// Accepted ranges, shared so the import preview agrees with the server.
+export const MIN_DATE = "2000-01-01";
+export const MAX_DATE = "2100-12-31";
+export const MAX_SCORE = 1_000_000;
+
+export function isDateInRange(iso: string): boolean {
+  return iso >= MIN_DATE && iso <= MAX_DATE;
+}
+
+// Sites where many different businesses share one domain, so the page matters.
+const SHARED_HOSTS =
+  /(^|\.)(instagram\.com|facebook\.com|fb\.com|linkedin\.com|twitter\.com|x\.com|tiktok\.com|youtube\.com|pinterest\.com|etsy\.com|ebay\.[a-z.]+|amazon\.[a-z.]+|linktr\.ee|wa\.me|sites\.google\.com|trademe\.co\.nz|realestate\.co\.nz)$/;
+
+/** "https://www.Acme.com/shop?x=1" → "acme.com"; "etsy.com/shop/Abc" → "etsy.com/shop/abc". Used to spot the same store twice. */
 export function websiteKey(website: string | undefined | null): string | undefined {
   if (!website) return undefined;
   let s = website.trim().toLowerCase();
   if (!s) return undefined;
   s = s.replace(/^[a-z]+:\/\//, "").replace(/^www\./, "");
-  s = s.split(/[/?#\s]/)[0] ?? "";
-  s = s.replace(/:\d+$/, "").replace(/\.$/, "");
-  return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(s) ? s : undefined;
+  s = s.split(/\s/)[0] ?? "";
+  const rawHost = s.split(/[/?#]/)[0] ?? "";
+  const host = rawHost.replace(/:\d+$/, "").replace(/\.$/, "");
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host)) return undefined;
+  if (!SHARED_HOSTS.test(host)) return host;
+
+  // Shared site: keep the page. The bare domain identifies nobody.
+  const [pathAndQuery = ""] = s.slice(rawHost.length).split("#");
+  const [path = "", query = ""] = pathAndQuery.split("?");
+  const page = path.replace(/\/+$/, "");
+  // facebook.com/profile.php?id=123 is told apart only by its id.
+  const id = page.endsWith("/profile.php") ? new URLSearchParams(query).get("id") : null;
+  if (page.endsWith("/profile.php")) return id ? `${host}${page}?id=${id}` : undefined;
+  return page ? `${host}${page}` : undefined;
 }
 
 /** Today's date in India (YYYY-MM-DD), whatever timezone the server runs in. */

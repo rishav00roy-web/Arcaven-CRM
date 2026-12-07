@@ -1,7 +1,7 @@
 import type { Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { userError } from "./access";
-import { LIMITS, isEmail, isIsoDate, normalizeEmail, websiteKey } from "./constants";
+import { LIMITS, MAX_SCORE, isDateInRange, isEmail, isIsoDate, normalizeEmail, websiteKey } from "./constants";
 
 /** Trim a text field; empty becomes undefined. Throws a friendly error if too long. */
 export function cleanText(value: string | null | undefined, label: string, max: number): string | undefined {
@@ -30,7 +30,7 @@ export function cleanDate(value: string | null | undefined, label: string): stri
   if (value === null || value === undefined || value.trim() === "") return undefined;
   const d = value.trim();
   if (!isIsoDate(d)) userError(`${label} must be a valid date.`);
-  if (d < "2000-01-01" || d > "2100-12-31") userError(`${label} looks wrong (${d}).`);
+  if (!isDateInRange(d)) userError(`${label} looks wrong (${d}).`);
   return d;
 }
 
@@ -51,7 +51,7 @@ export function cleanWebsite(value: string | null | undefined): { website?: stri
 
 export function cleanScore(value: number | null | undefined): number | undefined {
   if (value === null || value === undefined) return undefined;
-  if (!Number.isFinite(value) || value < -1_000_000 || value > 1_000_000) userError("Score must be a number.");
+  if (!Number.isFinite(value) || Math.abs(value) > MAX_SCORE) userError("Score must be a number.");
   return Math.round(value * 100) / 100;
 }
 

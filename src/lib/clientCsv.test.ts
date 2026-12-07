@@ -1,5 +1,6 @@
 // @vitest-environment node
-import { expect, test } from "vitest";
+import { describe, expect, it, test } from "vitest";
+import { websiteKey } from "@convex/lib/constants";
 import { clientsToRows, planImport } from "./clientCsv";
 import { parseCsv, toCsv } from "./csv";
 import { followUpState, formatDate, formatShortDate, parseFlexibleDate } from "./dates";
@@ -154,4 +155,37 @@ test("export → import round trip keeps everything, incl. phone numbers and det
   expect(p.ready[0]).toMatchObject({ phone: "+91 98765 43210", status: "replied", ownerId: "m1", score: 9 });
   expect(p.ready[0]!.details).toEqual([{ label: "Helpdesk", value: "Gorgias" }]);
   expect(p.skippedColumns).toEqual(["List", "Created"]);
+});
+
+describe("rows the server would reject", () => {
+  const plan = (csv: string) => planImport(parseCsv(csv), [], { emails: [], websiteKeys: [] });
+
+  it("keeps out-of-range dates and scores as details instead", () => {
+    const row = plan("Name,Follow up,Score\nOld,07/12/1999,99999999").ready[0]!;
+    expect(row.followUpOn).toBeUndefined();
+    expect(row.score).toBeUndefined();
+    expect(row.details).toEqual([
+      { label: "Score (as given)", value: "99999999" },
+      { label: "Follow up (as given)", value: "07/12/1999" },
+    ]);
+  });
+
+  it("shortens over-long detail values", () => {
+    const row = plan(`Name,Follow up\nAcme,${"x".repeat(2500)}`).ready[0]!;
+    expect(row.details![0]!.value).toHaveLength(2000);
+  });
+});
+
+describe("websites on shared domains", () => {
+  it("tells different pages apart and still matches the same page", () => {
+    expect(websiteKey("etsy.com/shop/a")).not.toBe(websiteKey("etsy.com/shop/b"));
+    expect(websiteKey("https://www.instagram.com/Acme/?hl=en")).toBe(websiteKey("instagram.com/acme"));
+    expect(websiteKey("facebook.com/profile.php?id=1")).not.toBe(websiteKey("facebook.com/profile.php?id=2"));
+  });
+
+  it("ignores a bare shared domain, and keeps own domains by host", () => {
+    expect(websiteKey("instagram.com")).toBeUndefined();
+    expect(websiteKey("https://www.Acme.com/shop?x=1")).toBe("acme.com");
+    expect(websiteKey("netflix.com/abc")).toBe("netflix.com");
+  });
 });
