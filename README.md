@@ -17,12 +17,13 @@ only in Cloudflare's build settings.
 ## Contents
 
 1. [Go live (first time)](#go-live-first-time)
-2. [Managing the team](#managing-the-team)
-3. [Working on the code on your computer](#working-on-the-code-on-your-computer)
-4. [Backups](#backups)
-5. [Things to know about the free plans](#things-to-know-about-the-free-plans)
-6. [Tests](#tests)
-7. [Where things are](#where-things-are)
+2. [Using the CRM](#using-the-crm)
+3. [Managing the team](#managing-the-team)
+4. [Working on the code on your computer](#working-on-the-code-on-your-computer)
+5. [Backups](#backups)
+6. [Things to know about the free plans](#things-to-know-about-the-free-plans)
+7. [Tests](#tests)
+8. [Where things are](#where-things-are)
 
 ---
 
@@ -92,6 +93,44 @@ no server code, so Cloudflare's free-plan CPU limits don't apply to it.
    team list".
 
 After this, every change merged into `main` goes live automatically.
+
+---
+
+## Using the CRM
+
+**Lists.** Different kinds of leads live in their own list (for example
+"Shopify stores", "Hiring signals", "Realtors – NZ"). Lists are in the sidebar
+with their counts; click **+** next to "Lists" to make one. "All clients" shows
+everything.
+
+**Every lead has** a name, list, status, owner, contact person, email, phone,
+website, market/country, score, emailed on, replied on, follow-up date and notes.
+Anything else that only some kinds of leads have (Helpdesk, Segment, Signal,
+Instagram…) is kept as **extra details** on the lead.
+
+**Overdue follow-ups** (follow-up date before today, India time, and not Won or
+Lost) are shown in red and have their own **Overdue** filter.
+
+**Importing a Google Sheet**
+1. Open the list you want the leads in (or choose / create it during import).
+2. Click **Import**, then either:
+   - **Paste cells:** in Google Sheets, select the cells *including the header row*,
+     copy (Ctrl+C), and paste into the box; or
+   - **CSV file:** in Google Sheets, File → Download → Comma-separated values (.csv).
+     It downloads the current tab only, so do one tab at a time.
+3. Check the preview: how many will be added, which are duplicates (same email
+   or same website as an existing lead), and any problems. Then click **Import**.
+
+What the importer understands: Name (or Brand / Store / Company / Agency) is the
+only required column. It also recognises Contact person / Who to contact, Email,
+Phone, Website, Market / Country, Score (any "Score…" column), Status, Owner,
+Emailed on, Replied on, Follow up and Notes. Statuses like "To contact" or
+"Not contacted (batch 2, 3 Dec)" become **Not emailed**, and the original text is
+kept as a detail. **Columns marked as email guesses / "not verified" are never
+imported.** Dates can be 2026-12-07, 07/12/2026 or 7 Dec 2026 (day first).
+
+**Export CSV** downloads the list you're looking at, including extra details.
+The file can be imported again.
 
 ---
 
@@ -186,11 +225,14 @@ convex/schema.ts          the database tables
 convex/lib/access.ts      THE access rule (signed in + on the team list)
 convex/auth.ts            login; only team-list emails can set a password
 convex/admin.ts           add/remove people, reset passwords (dashboard only)
-convex/clients.ts         clients, Mark emailed / Mark replied
+convex/clients.ts         clients/leads, import, Mark emailed / Mark replied
+convex/lists.ts           lead lists (Shopify stores, Realtors – NZ, …)
 convex/activities.ts      notes timeline
 convex/access.test.ts     tests
 src/app/login/            sign-in page
-src/app/(app)/            signed-in pages (clients, account)
+src/app/(app)/            signed-in pages (clients, client view, account)
+src/lib/clientCsv.ts      CSV import rules and export columns
+src/components/clients/   add-client form, import dialog, list dialog
 src/components/AppShell.tsx  sidebar / mobile bar, login check
 public/_headers           security headers (Cloudflare reads this file)
 wrangler.jsonc            Cloudflare settings: serve the ./out folder

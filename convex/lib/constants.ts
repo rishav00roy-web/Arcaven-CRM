@@ -35,7 +35,25 @@ export const LIMITS = {
   note: 5000,
   invoiceNumber: 50,
   fullName: 100,
+  website: 300,
+  market: 60,
+  notes: 5000,
+  listName: 60,
+  detailLabel: 60,
+  detailValue: 2000,
+  details: 40,
 } as const;
+
+/** "https://www.Acme.com/shop?x=1" → "acme.com". Used to spot the same store twice. */
+export function websiteKey(website: string | undefined | null): string | undefined {
+  if (!website) return undefined;
+  let s = website.trim().toLowerCase();
+  if (!s) return undefined;
+  s = s.replace(/^[a-z]+:\/\//, "").replace(/^www\./, "");
+  s = s.split(/[/?#\s]/)[0] ?? "";
+  s = s.replace(/:\d+$/, "").replace(/\.$/, "");
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(s) ? s : undefined;
+}
 
 /** Today's date in India (YYYY-MM-DD), whatever timezone the server runs in. */
 export function todayIST(now: number = Date.now()): string {

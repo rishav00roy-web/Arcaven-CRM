@@ -171,6 +171,95 @@ describe("clients", () => {
   });
 });
 
+describe("CSV import", () => {
+  test("imports rows, skips existing emails, logs each import", async () => {
+    const { a, ids } = await setup();
+    await a.mutation(api.clients.create, { name: "Existing", email: "old@client.test" });
+    const result = await a.mutation(api.clients.importMany, {
+      rows: [
+        { name: "New One", email: "New@One.test", status: "replied", ownerId: ids.mb, followUpOn: "2027-01-02" },
+        { name: "Dup", email: "OLD@client.test" },
+        { name: "No email" },
+      ],
+    });
+    expect(result).toEqual({ created: 2, skipped: 1 });
+    const all = await a.query(api.clients.list, {});
+    expect(all.map((c) => c.name)).toEqual(["Existing", "New One", "No email"]);
+    const newOne = all.find((c) => c.name === "New One")!;
+    expect(newOne.email).toBe("new@one.test");
+    expect(newOne.ownerId).toBe(ids.mb);
+    const log = await a.query(api.activities.listForClient, { clientId: newOne._id });
+    expect(log.map((x) => x.note)).toEqual(["Imported"]);
+  });
+
+  test("bad rows stop the batch with a clear message; strangers can't import", async () => {
+    const { a, stranger } = await setup();
+    await expect(
+      a.mutation(api.clients.importMany, { rows: [{ name: "Ok" }, { name: "Bad", email: "nope" }] }),
+    ).rejects.toThrow(/not a valid email/i);
+    expect(await a.query(api.clients.list, {})).toHaveLength(0);
+    await expect(stranger.mutation(api.clients.importMany, { rows: [{ name: "X" }] })).rejects.toThrow(/access/i);
+  });
+});
+
+describe("lists and lead fields", () => {
+  test("lists: create reuses same name, rename, can't delete while used", async () => {
+    const { a } = await setup();
+    const shopify = await a.mutation(api.lists.create, { name: "Shopify stores" });
+    expect(await a.mutation(api.lists.create, { name: "shopify STORES" })).toBe(shopify);
+    const realtors = await a.mutation(api.lists.create, { name: "Realtors – NZ" });
+    await expect(a.mutation(api.lists.rename, { id: realtors, name: "Shopify stores" })).rejects.toThrow(/already a list/i);
+
+    await a.mutation(api.clients.create, { name: "Oliver Logan", listId: shopify });
+    await expect(a.mutation(api.lists.remove, { id: shopify })).rejects.toThrow(/still has leads/i);
+    await a.mutation(api.lists.remove, { id: realtors });
+    expect((await a.query(api.lists.list, {})).map((l) => l.name)).toEqual(["Shopify stores"]);
+  });
+
+  test("website, market, score, notes and extra details are stored and tidied", async () => {
+    const { a } = await setup();
+    const id = await a.mutation(api.clients.create, {
+      name: "Oliver Logan",
+      website: " https://www.OliverLogan.com/ ",
+      market: "US",
+      score: 100,
+      details: [
+        { label: "Helpdesk", value: "Gorgias" },
+        { label: "Segment", value: "A: on Gorgias/Zendesk" },
+        { label: "Empty", value: "  " },
+        { label: "helpdesk", value: "duplicate label ignored" },
+      ],
+    });
+    const c = await a.query(api.clients.get, { id });
+    expect(c?.website).toBe("https://www.OliverLogan.com/");
+    expect(c?.websiteKey).toBe("oliverlogan.com");
+    expect(c?.score).toBe(100);
+    expect(c?.details).toEqual([
+      { label: "Helpdesk", value: "Gorgias" },
+      { label: "Segment", value: "A: on Gorgias/Zendesk" },
+    ]);
+    await a.mutation(api.clients.update, { id, details: null, score: null });
+    const after = await a.query(api.clients.get, { id });
+    expect(after?.details).toBeUndefined();
+    expect(after?.score).toBeUndefined();
+  });
+
+  test("import skips the same website, and findExisting warns about it", async () => {
+    const { a } = await setup();
+    const list = await a.mutation(api.lists.create, { name: "Shopify stores" });
+    await a.mutation(api.clients.create, { name: "Oliver Logan", website: "oliverlogan.com" });
+    const r = await a.mutation(api.clients.importMany, {
+      listId: list,
+      rows: [{ name: "Oliver Logan again", website: "https://www.oliverlogan.com/products" }, { name: "Kiln Frog", website: "kilnfrog.com" }],
+    });
+    expect(r).toEqual({ created: 1, skipped: 1 });
+    const frog = (await a.query(api.clients.list, {})).find((c) => c.name === "Kiln Frog");
+    expect(frog?.listId).toBe(list);
+    expect((await a.query(api.clients.findExisting, { website: "www.kilnfrog.com" }))?.name).toBe("Kiln Frog");
+    expect(await a.query(api.clients.findExisting, { email: "nobody@x.test" })).toBeNull();
+  });
+});
+
 describe("activities", () => {
   test("notes are written as yourself and only the author can delete them", async () => {
     const { a, b } = await setup();

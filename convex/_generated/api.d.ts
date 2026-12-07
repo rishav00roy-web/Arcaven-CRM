@@ -17,6 +17,7 @@ import type * as http from "../http.js";
 import type * as lib_access from "../lib/access.js";
 import type * as lib_constants from "../lib/constants.js";
 import type * as lib_validate from "../lib/validate.js";
+import type * as lists from "../lists.js";
 import type * as team from "../team.js";
 
 import type {
@@ -35,6 +36,7 @@ declare const fullApi: ApiFromModules<{
   "lib/access": typeof lib_access;
   "lib/constants": typeof lib_constants;
   "lib/validate": typeof lib_validate;
+  lists: typeof lists;
   team: typeof team;
 }>;
 

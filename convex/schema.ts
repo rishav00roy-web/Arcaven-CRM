@@ -32,8 +32,24 @@ export default defineSchema({
     .index("by_email", ["email"])
     .index("by_userId", ["userId"]),
 
+  // Kinds of leads, e.g. "Shopify stores", "Hiring signals", "Realtors – NZ".
+  // Shown in the sidebar like ClickUp lists.
+  leadLists: defineTable({
+    name: v.string(),
+    nameKey: v.string(), // lower case, kept unique
+    createdBy: v.optional(v.id("teamMembers")),
+  }).index("by_nameKey", ["nameKey"]),
+
   clients: defineTable({
     name: v.string(),
+    listId: v.optional(v.id("leadLists")),
+    website: v.optional(v.string()),
+    websiteKey: v.optional(v.string()), // bare domain, e.g. "acme.com", for spotting duplicates
+    market: v.optional(v.string()), // country / market, e.g. "US", "UK", "NZ"
+    score: v.optional(v.number()),
+    notes: v.optional(v.string()),
+    // Extra columns that only some kinds of leads have (Helpdesk, Segment, Signal...).
+    details: v.optional(v.array(v.object({ label: v.string(), value: v.string() }))),
     contactPerson: v.optional(v.string()),
     email: v.optional(v.string()), // lower case
     phone: v.optional(v.string()),
@@ -48,6 +64,8 @@ export default defineSchema({
     .index("by_status", ["status"])
     .index("by_followUpOn", ["followUpOn"])
     .index("by_email", ["email"])
+    .index("by_websiteKey", ["websiteKey"])
+    .index("by_listId", ["listId"])
     .index("by_ownerId", ["ownerId"]),
 
   activities: defineTable({
