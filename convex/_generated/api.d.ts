@@ -16,8 +16,10 @@ import type * as clients from "../clients.js";
 import type * as http from "../http.js";
 import type * as lib_access from "../lib/access.js";
 import type * as lib_constants from "../lib/constants.js";
+import type * as lib_siteCheck from "../lib/siteCheck.js";
 import type * as lib_validate from "../lib/validate.js";
 import type * as lists from "../lists.js";
+import type * as sites from "../sites.js";
 import type * as team from "../team.js";
 
 import type {
@@ -35,8 +37,10 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   "lib/access": typeof lib_access;
   "lib/constants": typeof lib_constants;
+  "lib/siteCheck": typeof lib_siteCheck;
   "lib/validate": typeof lib_validate;
   lists: typeof lists;
+  sites: typeof sites;
   team: typeof team;
 }>;
 

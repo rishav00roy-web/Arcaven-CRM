@@ -6,15 +6,19 @@
 
 export type ContactFilter = "" | "email" | "phone" | "any" | "none";
 
+/** Website check result: "" = any, "unchecked" = has a website not checked yet, "nosite" = no website. */
+export type SiteFilter = "" | "ok" | "dead" | "blocked" | "unchecked" | "nosite";
+
 export type LeadFilters = {
   market: string; // "" = any market, "-" = no market set
   owner: string; // "" = anyone, "-" = unassigned, else a team member id
   minScore: string; // "" = any; kept as typed so the input stays editable
   contact: ContactFilter;
+  site: SiteFilter;
   details: Record<string, string>; // detail label → value ("" = any)
 };
 
-export const EMPTY_FILTERS: LeadFilters = { market: "", owner: "", minScore: "", contact: "", details: {} };
+export const EMPTY_FILTERS: LeadFilters = { market: "", owner: "", minScore: "", contact: "", site: "", details: {} };
 
 export const NONE = "-";
 
@@ -24,6 +28,8 @@ type FilterableLead = {
   score?: number;
   email?: string;
   phone?: string;
+  website?: string;
+  siteStatus?: "ok" | "dead" | "blocked";
   details?: Array<{ label: string; value: string }>;
 };
 
@@ -37,6 +43,7 @@ export function activeFilterCount(f: LeadFilters): number {
     (f.owner ? 1 : 0) +
     (parseMinScore(f.minScore) !== null ? 1 : 0) +
     (f.contact ? 1 : 0) +
+    (f.site ? 1 : 0) +
     Object.values(f.details).filter(Boolean).length
   );
 }
@@ -78,6 +85,13 @@ export function matchesFilters(lead: FilterableLead, f: LeadFilters): boolean {
     case "none":
       if (hasEmail || hasPhone) return false;
       break;
+  }
+
+  if (f.site) {
+    const hasSite = !!norm(lead.website);
+    if (f.site === "nosite" ? hasSite : !hasSite) return false;
+    if (f.site === "unchecked" && lead.siteStatus) return false;
+    if ((f.site === "ok" || f.site === "dead" || f.site === "blocked") && lead.siteStatus !== f.site) return false;
   }
 
   for (const [label, want] of Object.entries(f.details)) {

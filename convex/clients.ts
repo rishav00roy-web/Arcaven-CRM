@@ -210,7 +210,14 @@ export const update = memberMutation({
       patch.contactPerson = cleanText(fields.contactPerson, "Contact person", LIMITS.contactPerson);
     if (fields.email !== undefined) patch.email = cleanEmail(fields.email);
     if (fields.phone !== undefined) patch.phone = cleanText(fields.phone, "Phone", LIMITS.phone);
-    if (fields.website !== undefined) Object.assign(patch, cleanWebsite(fields.website));
+    if (fields.website !== undefined) {
+      const site = cleanWebsite(fields.website);
+      Object.assign(patch, site);
+      if (site.website !== client.website) {
+        // A new address needs a new check.
+        Object.assign(patch, { siteStatus: undefined, siteNote: undefined, siteCheckedAt: undefined });
+      }
+    }
     if (fields.market !== undefined) patch.market = cleanText(fields.market, "Market", LIMITS.market);
     if (fields.score !== undefined) patch.score = cleanScore(fields.score);
     if (fields.notes !== undefined) patch.notes = cleanText(fields.notes, "Notes", LIMITS.notes);

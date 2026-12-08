@@ -37,3 +37,14 @@ test("detail columns: categories get a dropdown, free text doesn't", () => {
   expect(leads.filter((l) => matchesFilters(l, { ...EMPTY_FILTERS, details: { Helpdesk: NONE } }))).toHaveLength(1);
   expect(activeFilterCount({ ...f, market: "US", minScore: "" })).toBe(2);
 });
+
+test("website status filter", () => {
+  const ls = [
+    { website: "a.com", siteStatus: "dead" as const },
+    { website: "b.com", siteStatus: "ok" as const },
+    { website: "c.com" },
+    {},
+  ];
+  const n = (site: typeof EMPTY_FILTERS.site) => ls.filter((l) => matchesFilters(l, { ...EMPTY_FILTERS, site })).length;
+  expect([n("dead"), n("ok"), n("blocked"), n("unchecked"), n("nosite"), n("")]).toEqual([1, 1, 0, 1, 1, 4]);
+});

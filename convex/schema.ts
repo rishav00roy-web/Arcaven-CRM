@@ -58,6 +58,10 @@ export default defineSchema({
     emailedOn: v.optional(v.string()),
     repliedOn: v.optional(v.string()),
     followUpOn: v.optional(v.string()),
+    // Last website check (Check websites button). Cleared when the website changes.
+    siteStatus: v.optional(v.union(v.literal("ok"), v.literal("dead"), v.literal("blocked"))),
+    siteNote: v.optional(v.string()),
+    siteCheckedAt: v.optional(v.number()),
     createdBy: v.optional(v.id("teamMembers")),
     updatedAt: v.number(),
   })

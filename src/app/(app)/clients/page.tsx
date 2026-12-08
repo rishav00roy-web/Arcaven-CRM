@@ -2,10 +2,11 @@
 
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
-import { useMutation } from "convex/react";
+import { useAction, useMutation } from "convex/react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useMemo, useState, type ReactNode } from "react";
+import { Suspense, useMemo, useRef, useState, type ReactNode } from "react";
+import { siteUrl } from "@convex/lib/siteCheck";
 import { ClientForm, EMPTY_CLIENT, toCreateArgs } from "@/components/clients/ClientForm";
 import { ImportDialog } from "@/components/clients/ImportDialog";
 import { ListNameDialog } from "@/components/clients/ListNameDialog";
@@ -25,6 +26,7 @@ import {
   matchesFilters,
   type ContactFilter,
   type LeadFilters,
+  type SiteFilter,
 } from "@/lib/leadFilters";
 import { CLIENT_STATUSES, STATUS_LABELS, type ClientStatus } from "@/lib/status";
 import { useLeadData, type Client } from "@/lib/useLeadData";
@@ -48,6 +50,11 @@ function ClientsScreen() {
   const toast = useToast();
   const createClient = useMutation(api.clients.create);
   const removeList = useMutation(api.lists.remove);
+  const checkSitesBatch = useAction(api.sites.check);
+  const removeDead = useMutation(api.sites.removeDead);
+  const [checking, setChecking] = useState<{ done: number; total: number } | null>(null);
+  const stopChecking = useRef(false);
+  const [deletingDead, setDeletingDead] = useState(false);
 
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
@@ -143,6 +150,39 @@ function ClientsScreen() {
     downloadText(`arcaven-${slug || "clients"}${narrowed ? "-filtered" : ""}-${today}.csv`, csv);
   }
 
+  const deadShown = filters.site === "dead" ? rows.filter((c) => c.siteStatus === "dead") : [];
+
+  /** Checks the websites of the leads on screen, 20 at a time, and then shows the dead ones. */
+  async function checkSites() {
+    const targets = rows.filter((c) => siteUrl(c.website)).map((c) => c._id);
+    if (targets.length === 0) {
+      toast.error("None of the leads shown have a website to check.");
+      return;
+    }
+    stopChecking.current = false;
+    setChecking({ done: 0, total: targets.length });
+    let dead = 0;
+    let done = 0;
+    try {
+      for (let i = 0; i < targets.length && !stopChecking.current; i += 20) {
+        const batch = targets.slice(i, i + 20);
+        const r = await checkSitesBatch({ ids: batch });
+        dead += r.dead;
+        done += batch.length;
+        setChecking({ done, total: targets.length });
+      }
+      toast.success(`Checked ${done} website${done === 1 ? "" : "s"}: ${dead} dead`);
+      if (dead > 0) {
+        setFilters({ ...filters, site: "dead" });
+        setShowFilters(true);
+      }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Checking websites failed. Try again.");
+    } finally {
+      setChecking(null);
+    }
+  }
+
   if (data.loading) return <LoadingTable />;
 
   return (
@@ -201,6 +241,18 @@ function ClientsScreen() {
         >
           Filters{activeFilters > 0 ? ` (${activeFilters})` : ""}
         </Button>
+        {checking ? (
+          <span className="flex items-center gap-2 text-sm text-navy-700" role="status">
+            <Spinner className="h-4 w-4" /> Checking websites {checking.done}/{checking.total}…
+            <Button size="sm" variant="ghost" onClick={() => (stopChecking.current = true)}>
+              Stop
+            </Button>
+          </span>
+        ) : (
+          <Button onClick={checkSites} disabled={rows.length === 0} title="Opens each shown lead's website and marks the dead ones">
+            Check websites
+          </Button>
+        )}
         {narrowed && (
           <span className="text-sm text-navy-500">
             {rows.length} of {inList.length} shown
@@ -216,6 +268,18 @@ function ClientsScreen() {
           team={data.team}
           onClear={() => setFilters(EMPTY_FILTERS)}
         />
+      )}
+
+      {deadShown.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger/30 bg-danger-soft/40 px-4 py-3 text-sm text-navy-900">
+          <span>
+            {deadShown.length} lead{deadShown.length === 1 ? " has a" : "s have"} a dead website (checked twice: not found,
+            parked, expired, closed or not loading).
+          </span>
+          <Button size="sm" variant="danger" onClick={() => setDeletingDead(true)}>
+            Delete {deadShown.length} dead lead{deadShown.length === 1 ? "" : "s"}
+          </Button>
+        </div>
       )}
 
       <StatusFilters filter={filter} setFilter={setFilter} counts={counts} />
@@ -298,6 +362,40 @@ function ClientsScreen() {
         }}
       />
 
+      <ConfirmDialog
+        open={deletingDead}
+        onClose={() => setDeletingDead(false)}
+        title={`Delete ${deadShown.length} lead${deadShown.length === 1 ? "" : "s"} with dead websites?`}
+        confirmLabel={`Delete ${deadShown.length}`}
+        message={
+          <>
+            <span className="block">
+              Their notes go too, and this can&apos;t be undone. Export them first if you want a copy. Leads with invoices are
+              kept.
+            </span>
+            <span className="mt-2 block max-h-48 overflow-y-auto text-xs text-navy-500">
+              {deadShown.map((c) => (
+                <span key={c._id} className="block truncate">
+                  {c.name} · {c.websiteKey ?? c.website} · {c.siteNote}
+                </span>
+              ))}
+            </span>
+          </>
+        }
+        onConfirm={async () => {
+          let deleted = 0;
+          let skipped = 0;
+          const ids = deadShown.map((c) => c._id);
+          for (let i = 0; i < ids.length; i += 50) {
+            const r = await removeDead({ ids: ids.slice(i, i + 50) });
+            deleted += r.deleted;
+            skipped += r.skipped;
+          }
+          setDeletingDead(false);
+          toast.success(`${deleted} lead${deleted === 1 ? "" : "s"} deleted${skipped ? `, ${skipped} kept (invoices)` : ""}`);
+        }}
+      />
+
       {currentList && (
         <>
           <ListNameDialog
@@ -377,6 +475,14 @@ function FilterPanel({
   const hasScores = leads.some((c) => c.score !== undefined);
   const unassigned = leads.filter((c) => !c.ownerId).length;
   const noMarket = leads.filter((c) => !c.market?.trim()).length;
+  const siteCounts = useMemo(() => {
+    const n = { ok: 0, dead: 0, blocked: 0, unchecked: 0, nosite: 0 };
+    for (const c of leads) {
+      if (!c.website?.trim()) n.nosite++;
+      else n[c.siteStatus ?? "unchecked"]++;
+    }
+    return n;
+  }, [leads]);
   const set = (patch: Partial<LeadFilters>) => setFilters({ ...filters, ...patch });
 
   return (
@@ -420,6 +526,19 @@ function FilterPanel({
           <option value="phone">Has phone</option>
           <option value="any">Has email or phone</option>
           <option value="none">No email or phone</option>
+        </FilterSelect>
+        <FilterSelect
+          id="f-site"
+          label="Website"
+          value={filters.site}
+          onChange={(site) => set({ site: site as SiteFilter })}
+        >
+          <option value="">Any</option>
+          <option value="ok">Working ({siteCounts.ok})</option>
+          <option value="dead">Dead ({siteCounts.dead})</option>
+          <option value="blocked">Up, blocks checks ({siteCounts.blocked})</option>
+          <option value="unchecked">Not checked yet ({siteCounts.unchecked})</option>
+          <option value="nosite">No website ({siteCounts.nosite})</option>
         </FilterSelect>
         {hasScores && (
           <div className="min-w-0">
@@ -601,6 +720,11 @@ function ClientTable({
                     {c.name}
                   </Link>
                   <span className="block truncate text-xs text-navy-500">
+                    {c.siteStatus === "dead" && (
+                      <span className="font-medium text-danger" title={c.siteNote}>
+                        Site dead ·{" "}
+                      </span>
+                    )}
                     {[c.contactPerson, c.websiteKey ?? c.website, c.market].filter(Boolean).join(" · ") || " "}
                   </span>
                 </td>
@@ -672,6 +796,7 @@ function ClientCards({
                 {c.emailedOn && <span>Emailed {formatShortDate(c.emailedOn, today)}</span>}
                 {c.ownerId && <span>{ownerName(c.ownerId)}</span>}
                 {c.score !== undefined && <span>Score {c.score}</span>}
+                {c.siteStatus === "dead" && <span className="font-medium text-danger">Site dead: {c.siteNote}</span>}
               </div>
             </Link>
           </li>
