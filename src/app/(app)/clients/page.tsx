@@ -5,7 +5,7 @@ import type { Id } from "@convex/_generated/dataModel";
 import { useMutation } from "convex/react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { ClientForm, EMPTY_CLIENT, toCreateArgs } from "@/components/clients/ClientForm";
 import { ImportDialog } from "@/components/clients/ImportDialog";
 import { ListNameDialog } from "@/components/clients/ListNameDialog";
@@ -16,6 +16,16 @@ import { Button, EmptyState, Input, Spinner, cx } from "@/components/ui";
 import { clientsToRows } from "@/lib/clientCsv";
 import { downloadText, toCsv } from "@/lib/csv";
 import { followUpState, formatShortDate, todayIST } from "@/lib/dates";
+import {
+  EMPTY_FILTERS,
+  NONE,
+  activeFilterCount,
+  detailFilterFields,
+  marketOptions,
+  matchesFilters,
+  type ContactFilter,
+  type LeadFilters,
+} from "@/lib/leadFilters";
 import { CLIENT_STATUSES, STATUS_LABELS, type ClientStatus } from "@/lib/status";
 import { useLeadData, type Client } from "@/lib/useLeadData";
 
@@ -41,6 +51,14 @@ function ClientsScreen() {
 
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState<LeadFilters>(EMPTY_FILTERS);
+  const [showFilters, setShowFilters] = useState(false);
+  // Each list has its own extra columns, so filters start fresh when the list changes.
+  const [filtersFor, setFiltersFor] = useState(listParam);
+  if (filtersFor !== listParam) {
+    setFiltersFor(listParam);
+    setFilters(EMPTY_FILTERS);
+  }
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "name", dir: 1 });
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -62,11 +80,18 @@ function ClientsScreen() {
 
   const searched = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return inList;
-    return inList.filter((c) =>
-      [c.name, c.contactPerson, c.email, c.website, c.market].some((f) => f?.toLowerCase().includes(q)),
+    return inList.filter(
+      (c) =>
+        matchesFilters(c, filters) &&
+        (!q ||
+          [c.name, c.contactPerson, c.email, c.website, c.market, ...(c.details ?? []).map((d) => d.value)].some((f) =>
+            f?.toLowerCase().includes(q),
+          )),
     );
-  }, [inList, search]);
+  }, [inList, search, filters]);
+
+  const activeFilters = activeFilterCount(filters);
+  const narrowed = activeFilters > 0 || search.trim() !== "" || filter !== "all";
 
   const counts = useMemo(() => {
     const byStatus = Object.fromEntries(CLIENT_STATUSES.map((s) => [s, 0])) as Record<ClientStatus, number>;
@@ -107,14 +132,15 @@ function ClientsScreen() {
   const showList = listParam === null && data.lists.length > 0;
 
   function exportCsv() {
+    // Exports what's on screen: the whole list, or only the leads left after search and filters.
     const csv = toCsv(
-      clientsToRows(inList, {
+      clientsToRows(narrowed ? rows : inList, {
         owner: data.ownerName,
         list: listParam === null ? data.listName : undefined,
       }),
     );
     const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    downloadText(`arcaven-${slug || "clients"}-${today}.csv`, csv);
+    downloadText(`arcaven-${slug || "clients"}${narrowed ? "-filtered" : ""}-${today}.csv`, csv);
   }
 
   if (data.loading) return <LoadingTable />;
@@ -144,8 +170,8 @@ function ClientsScreen() {
           <Button size="sm" onClick={() => setImporting(true)}>
             Import
           </Button>
-          <Button size="sm" onClick={exportCsv} disabled={inList.length === 0}>
-            Export CSV
+          <Button size="sm" onClick={exportCsv} disabled={(narrowed ? rows : inList).length === 0}>
+            {narrowed ? `Export ${rows.length} shown` : "Export CSV"}
           </Button>
           <Button size="sm" variant="primary" onClick={() => setAdding(true)}>
             + Add client
@@ -155,7 +181,7 @@ function ClientsScreen() {
 
       <MobileListPicker lists={data.lists} counts={data.countByList} value={listParam} total={data.clients.length} />
 
-      <div className="mb-3">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
         <label htmlFor="client-search" className="sr-only">
           Search clients
         </label>
@@ -165,9 +191,32 @@ function ClientsScreen() {
           placeholder="Search name, contact, email, website…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="max-w-md"
+          className="max-w-md flex-1"
         />
+        <Button
+          aria-expanded={showFilters}
+          aria-controls="lead-filters"
+          variant={activeFilters > 0 ? "primary" : "secondary"}
+          onClick={() => setShowFilters((v) => !v)}
+        >
+          Filters{activeFilters > 0 ? ` (${activeFilters})` : ""}
+        </Button>
+        {narrowed && (
+          <span className="text-sm text-navy-500">
+            {rows.length} of {inList.length} shown
+          </span>
+        )}
       </div>
+
+      {showFilters && (
+        <FilterPanel
+          leads={inList}
+          filters={filters}
+          setFilters={setFilters}
+          team={data.team}
+          onClear={() => setFilters(EMPTY_FILTERS)}
+        />
+      )}
 
       <StatusFilters filter={filter} setFilter={setFilter} counts={counts} />
 
@@ -193,6 +242,7 @@ function ClientsScreen() {
               onClick={() => {
                 setSearch("");
                 setFilter("all");
+                setFilters(EMPTY_FILTERS);
               }}
             >
               Clear search and filters
@@ -279,6 +329,141 @@ function ClientsScreen() {
 }
 
 // ---------------------------------------------------------------------------
+
+const selectClass =
+  "h-10 w-full rounded-md border border-line bg-surface px-3 text-sm text-navy-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20";
+
+function FilterSelect({
+  id,
+  label,
+  value,
+  onChange,
+  children,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="min-w-0">
+      <label htmlFor={id} className="mb-1 block text-xs font-medium text-navy-500">
+        {label}
+      </label>
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={selectClass}>
+        {children}
+      </select>
+    </div>
+  );
+}
+
+/** Market, owner, score, contact details and any shared extra columns (Helpdesk, Segment…). */
+function FilterPanel({
+  leads,
+  filters,
+  setFilters,
+  team,
+  onClear,
+}: {
+  leads: Client[];
+  filters: LeadFilters;
+  setFilters: (f: LeadFilters) => void;
+  team: Array<{ _id: string; fullName: string; active: boolean }>;
+  onClear: () => void;
+}) {
+  const markets = useMemo(() => marketOptions(leads), [leads]);
+  const detailFields = useMemo(() => detailFilterFields(leads), [leads]);
+  const hasScores = leads.some((c) => c.score !== undefined);
+  const unassigned = leads.filter((c) => !c.ownerId).length;
+  const noMarket = leads.filter((c) => !c.market?.trim()).length;
+  const set = (patch: Partial<LeadFilters>) => setFilters({ ...filters, ...patch });
+
+  return (
+    <div
+      id="lead-filters"
+      role="group"
+      aria-label="More filters"
+      className="mb-4 rounded-lg border border-line bg-surface p-4"
+    >
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {markets.length > 0 && (
+          <FilterSelect id="f-market" label="Market" value={filters.market} onChange={(market) => set({ market })}>
+            <option value="">Any market</option>
+            {markets.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label} ({o.count})
+              </option>
+            ))}
+            {noMarket > 0 && <option value={NONE}>Not set ({noMarket})</option>}
+          </FilterSelect>
+        )}
+        <FilterSelect id="f-owner" label="Owner" value={filters.owner} onChange={(owner) => set({ owner })}>
+          <option value="">Anyone</option>
+          {team
+            .filter((m) => m.active || leads.some((c) => c.ownerId === m._id))
+            .map((m) => (
+              <option key={m._id} value={m._id}>
+                {m.fullName}
+              </option>
+            ))}
+          <option value={NONE}>Unassigned ({unassigned})</option>
+        </FilterSelect>
+        <FilterSelect
+          id="f-contact"
+          label="Contact details"
+          value={filters.contact}
+          onChange={(contact) => set({ contact: contact as ContactFilter })}
+        >
+          <option value="">Any</option>
+          <option value="email">Has email</option>
+          <option value="phone">Has phone</option>
+          <option value="any">Has email or phone</option>
+          <option value="none">No email or phone</option>
+        </FilterSelect>
+        {hasScores && (
+          <div className="min-w-0">
+            <label htmlFor="f-score" className="mb-1 block text-xs font-medium text-navy-500">
+              Minimum score
+            </label>
+            <Input
+              id="f-score"
+              type="number"
+              inputMode="decimal"
+              placeholder="Any"
+              value={filters.minScore}
+              onChange={(e) => set({ minScore: e.target.value })}
+            />
+          </div>
+        )}
+        {detailFields.map(({ label, options }) => (
+          <FilterSelect
+            key={label}
+            id={`f-detail-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
+            label={label}
+            value={filters.details[label] ?? ""}
+            onChange={(v) => set({ details: { ...filters.details, [label]: v } })}
+          >
+            <option value="">Any</option>
+            {options.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label} ({o.count})
+              </option>
+            ))}
+            <option value={NONE}>Not set</option>
+          </FilterSelect>
+        ))}
+      </div>
+      {activeFilterCount(filters) > 0 && (
+        <div className="mt-3">
+          <Button size="sm" variant="ghost" onClick={onClear}>
+            Clear filters
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function StatusFilters({
   filter,
