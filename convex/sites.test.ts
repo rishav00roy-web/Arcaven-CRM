@@ -57,3 +57,27 @@ test("check marks dead and working sites; only dead ones can be bulk deleted", {
   await a.mutation(api.clients.update, { id: live, website: "new.example" });
   expect((await get(live))?.siteStatus).toBeUndefined();
 });
+
+test("team keywords mark sites and lead names dead", { timeout: 20_000 }, async () => {
+  const { a, stranger, t } = await setup();
+  await expect(stranger.mutation(api.sites.addKeyword, { phrase: "store closed" })).rejects.toThrow(/access/i);
+  await a.mutation(api.sites.addKeyword, { phrase: "  Store   Closed " });
+  await a.mutation(api.sites.addKeyword, { phrase: "store closed" }); // duplicate ignored
+  await a.mutation(api.sites.addKeyword, { phrase: "opening soon" });
+  expect((await a.query(api.sites.listKeywords, {})).map((k) => k.phrase)).toEqual(["opening soon", "Store Closed"]);
+  await expect(a.mutation(api.sites.addKeyword, { phrase: "ab" })).rejects.toThrow(/3 characters/);
+
+  const closed = await a.mutation(api.clients.create, { name: "Closed Co", website: "closed.example" });
+  const soon = await a.mutation(api.clients.create, { name: "Four Paws – Opening Soon", website: "soon.example" });
+  const fine = await a.mutation(api.clients.create, { name: "Fine", website: "fine.example" });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) =>
+      new Response(url.includes("closed") ? "<title>Closed</title><p>Our store closed in May, thanks</p>" : "<title>Shop</title><p>Hello</p>"),
+    ),
+  );
+  expect(await a.action(api.sites.check, { ids: [closed, soon, fine] })).toEqual({ checked: 3, dead: 2 });
+  const note = (id: typeof fine) => t.run(async (ctx) => (await ctx.db.get(id))?.siteNote);
+  expect(await note(closed)).toContain("Store Closed");
+  expect(await note(soon)).toContain("opening soon");
+});

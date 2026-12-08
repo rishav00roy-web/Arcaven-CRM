@@ -3,8 +3,8 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { action, internalMutation, internalQuery } from "./_generated/server";
-import { memberMutation, userError } from "./lib/access";
-import { judgeError, judgeResponse, siteUrl, type SiteVerdict } from "./lib/siteCheck";
+import { memberMutation, memberQuery, userError } from "./lib/access";
+import { isErrorName, judgeError, judgeResponse, matchKeyword, siteUrl, type SiteVerdict } from "./lib/siteCheck";
 
 const MAX_PER_CALL = 20;
 const TIMEOUT_MS = 12_000;
@@ -24,7 +24,7 @@ export const check = action({
   handler: async (ctx, { ids }) => {
     if (ids.length > MAX_PER_CALL) throw new ConvexError({ code: "INVALID", message: "Too many sites in one batch." });
     const userId = await getAuthUserId(ctx);
-    const leads = await ctx.runQuery(internal.sites.websitesFor, { userId: userId ?? undefined, ids });
+    const { leads, keywords } = await ctx.runQuery(internal.sites.websitesFor, { userId: userId ?? undefined, ids });
 
     const results: Array<{ id: Id<"clients">; status: SiteVerdict["status"]; note: string }> = [];
     let next = 0;
@@ -33,10 +33,16 @@ export const check = action({
         const lead = leads[next++]!;
         const url = siteUrl(lead.website);
         if (!url) continue;
-        let verdict = await checkOnce(url);
+        let verdict = await checkOnce(url, keywords);
         if (verdict.status === "dead") {
           await sleep(RETRY_DELAY_MS);
-          verdict = await checkOnce(url);
+          verdict = await checkOnce(url, keywords);
+        }
+        const nameKw = verdict.status !== "dead" ? matchKeyword(lead.name, keywords) : undefined;
+        if (nameKw) verdict = { status: "dead", note: `Lead name matches keyword "${nameKw}"` };
+        // The lead itself was saved from an error page ("404 Not Found"), so it's junk whatever the site says now.
+        if (verdict.status !== "dead" && isErrorName(lead.name)) {
+          verdict = { status: "dead", note: `Lead was saved from an error page ("${lead.name.slice(0, 60)}")` };
         }
         results.push({ id: lead._id, ...verdict });
       }
@@ -50,7 +56,7 @@ export const check = action({
   },
 });
 
-async function checkOnce(url: string): Promise<SiteVerdict> {
+async function checkOnce(url: string, keywords: string[]): Promise<SiteVerdict> {
   const controller = new AbortController();
   let timedOut = false;
   const timer = setTimeout(() => {
@@ -69,7 +75,7 @@ async function checkOnce(url: string): Promise<SiteVerdict> {
       },
     });
     const body = await readStart(res, 200_000);
-    return judgeResponse(res.status, body, res.url);
+    return judgeResponse(res.status, body, res.url, keywords);
   } catch (err) {
     return judgeError(err, timedOut);
   } finally {
@@ -113,12 +119,13 @@ export const websitesFor = internalQuery({
     if (!member || member.removedAt !== undefined) {
       throw new ConvexError({ code: "FORBIDDEN", message: "You don't have access to the Arcaven CRM." });
     }
-    const out: Array<{ _id: Id<"clients">; website?: string }> = [];
+    const out: Array<{ _id: Id<"clients">; name: string; website?: string }> = [];
     for (const id of ids) {
       const c = await ctx.db.get(id);
-      if (c) out.push({ _id: c._id, website: c.website });
+      if (c) out.push({ _id: c._id, name: c.name, website: c.website });
     }
-    return out;
+    const keywords = (await ctx.db.query("deadSiteKeywords").collect()).map((k) => k.phrase);
+    return { leads: out, keywords };
   },
 });
 
@@ -169,5 +176,42 @@ export const removeDead = memberMutation({
       deleted++;
     }
     return { deleted, skipped };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Team keywords for the website check
+// ---------------------------------------------------------------------------
+
+export const listKeywords = memberQuery({
+  args: {},
+  handler: async (ctx) => {
+    const all = await ctx.db.query("deadSiteKeywords").collect();
+    return all.map((k) => ({ _id: k._id, phrase: k.phrase })).sort((a, b) => a.phrase.localeCompare(b.phrase));
+  },
+});
+
+export const addKeyword = memberMutation({
+  args: { phrase: v.string() },
+  handler: async (ctx, { phrase }) => {
+    const clean = phrase.trim().replace(/\s+/g, " ");
+    if (clean.length < 3) userError("Keywords need at least 3 characters.");
+    if (clean.length > 100) userError("Keywords can be at most 100 characters.");
+    const phraseKey = clean.toLowerCase();
+    const existing = await ctx.db
+      .query("deadSiteKeywords")
+      .withIndex("by_phraseKey", (q) => q.eq("phraseKey", phraseKey))
+      .first();
+    if (existing) return existing._id;
+    if ((await ctx.db.query("deadSiteKeywords").collect()).length >= 200) userError("Too many keywords (max 200).");
+    return ctx.db.insert("deadSiteKeywords", { phrase: clean, phraseKey, createdBy: ctx.member._id });
+  },
+});
+
+export const removeKeyword = memberMutation({
+  args: { id: v.id("deadSiteKeywords") },
+  handler: async (ctx, { id }) => {
+    if (await ctx.db.get(id)) await ctx.db.delete(id);
+    return null;
   },
 });

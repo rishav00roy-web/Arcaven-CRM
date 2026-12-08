@@ -33,3 +33,17 @@ test("network errors", () => {
   expect(judgeError(new Error("aborted"), true).note).toContain("timed out");
   expect(judgeError(new Error("connect ECONNREFUSED"), false).status).toBe("dead");
 });
+
+test("soft 404s, password pages, coming soon, blank pages, error names", async () => {
+  const { isErrorName } = await import("./lib/siteCheck");
+  expect(judgeResponse(200, "<html><head><title>404 Not Found</title></head><body>nginx</body></html>").status).toBe("dead");
+  expect(judgeResponse(200, "<title>Page not found – Acme</title><p>Sorry, we couldn't find that page, try our shop</p>").status).toBe("dead");
+  expect(judgeResponse(200, "<title>Acme</title><body class='template-password'>Opening soon</body>").note).toContain("password");
+  expect(judgeResponse(200, "<title>x</title>", "https://acme.com/password").status).toBe("dead");
+  expect(judgeResponse(200, "<title>Coming Soon</title><h1>We're launching soon, sign up for updates and news</h1>").status).toBe("dead");
+  expect(judgeResponse(200, "<html><body></body></html>").note).toBe("Blank page");
+  expect(judgeResponse(200, "<html><body><div id=root></div><script src=app.js></script></body></html>").status).toBe("ok");
+  expect(judgeResponse(200, "<title>Amalia – 18K Gold Jewelry</title><p>Shop rings, necklaces and gifts for every occasion</p>").status).toBe("ok");
+  expect(isErrorName("404 Not Found")).toBe(true);
+  expect(isErrorName("Adina Reyter")).toBe(false);
+});
