@@ -31,6 +31,25 @@ const DEAD_PAGE_SIGNS: Array<[RegExp, string]> = [
   [/isn['’]t connected to a website yet|there isn['’]t a github pages site here|no such app|site not found/, "No site at this address"],
 ];
 
+// Page titles that mean the page is an error even though the server said 200.
+const ERROR_TITLE =
+  /^(404|403|500|502|503)\b|\b(404|page not found|not found|403 forbidden|access denied|internal server error|bad gateway|service unavailable|site not found|website unavailable|index of \/|default web site page|welcome to nginx|apache2? (ubuntu )?default page|it works!|account suspended|domain (is )?for sale|parked)\b/;
+const COMING_SOON = /\b(coming soon|under construction|launching soon|opening soon|site under maintenance)\b/;
+
+/** Lead names copied from a page title that was itself an error ("404 Not Found"). */
+export function isErrorName(name: string): boolean {
+  return ERROR_TITLE.test(name.trim().toLowerCase());
+}
+
+function visibleText(html: string): string {
+  return html
+    .replace(/<(script|style|noscript)[\s\S]*?<\/\1>/g, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&[a-z#0-9]+;/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /** Judges a response that came back. `body` is the start of the page, any case. */
 export function judgeResponse(status: number, body: string, finalUrl?: string): SiteVerdict {
   const text = body.slice(0, 200_000).toLowerCase();
@@ -46,7 +65,14 @@ export function judgeResponse(status: number, body: string, finalUrl?: string): 
   if (/(^|\.)(sedo\.com|dan\.com|afternic\.com|hugedomains\.com|godaddy\.com|porkbun\.com)$/.test(host)) {
     return { status: "dead", note: `Redirects to a domain seller (${host})` };
   }
+  if (/\/password\/?$/.test(finalUrl ?? "") || /template-password|password-page|enter store using password/.test(text)) {
+    return { status: "dead", note: "Shop not open (password page)" };
+  }
+  const title = (text.match(/<title[^>]*>([\s\S]*?)<\/title>/)?.[1] ?? "").replace(/\s+/g, " ").trim();
+  if (ERROR_TITLE.test(title)) return { status: "dead", note: `Error page ("${title.slice(0, 60)}")` };
   for (const [re, note] of DEAD_PAGE_SIGNS) if (re.test(text)) return { status: "dead", note };
+  if (COMING_SOON.test(title)) return { status: "dead", note: `Not launched ("${title.slice(0, 60)}")` };
+  if (visibleText(text).length === 0 && !/<script/.test(text)) return { status: "dead", note: "Blank page" };
   return { status: "ok", note: `Working (${status})` };
 }
 

@@ -4,7 +4,7 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { action, internalMutation, internalQuery } from "./_generated/server";
 import { memberMutation, userError } from "./lib/access";
-import { judgeError, judgeResponse, siteUrl, type SiteVerdict } from "./lib/siteCheck";
+import { isErrorName, judgeError, judgeResponse, siteUrl, type SiteVerdict } from "./lib/siteCheck";
 
 const MAX_PER_CALL = 20;
 const TIMEOUT_MS = 12_000;
@@ -37,6 +37,10 @@ export const check = action({
         if (verdict.status === "dead") {
           await sleep(RETRY_DELAY_MS);
           verdict = await checkOnce(url);
+        }
+        // The lead itself was saved from an error page ("404 Not Found"), so it's junk whatever the site says now.
+        if (verdict.status !== "dead" && isErrorName(lead.name)) {
+          verdict = { status: "dead", note: `Lead was saved from an error page ("${lead.name.slice(0, 60)}")` };
         }
         results.push({ id: lead._id, ...verdict });
       }
@@ -113,10 +117,10 @@ export const websitesFor = internalQuery({
     if (!member || member.removedAt !== undefined) {
       throw new ConvexError({ code: "FORBIDDEN", message: "You don't have access to the Arcaven CRM." });
     }
-    const out: Array<{ _id: Id<"clients">; website?: string }> = [];
+    const out: Array<{ _id: Id<"clients">; name: string; website?: string }> = [];
     for (const id of ids) {
       const c = await ctx.db.get(id);
-      if (c) out.push({ _id: c._id, website: c.website });
+      if (c) out.push({ _id: c._id, name: c.name, website: c.website });
     }
     return out;
   },
