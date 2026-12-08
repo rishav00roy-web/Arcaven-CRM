@@ -72,6 +72,14 @@ export default defineSchema({
     .index("by_listId", ["listId"])
     .index("by_ownerId", ["ownerId"]),
 
+  // Extra phrases that mark a website as dead when found in its page title or
+  // text, or in the lead's name (e.g. "store closed"). Added by the team in the app.
+  deadSiteKeywords: defineTable({
+    phrase: v.string(),
+    phraseKey: v.string(), // lower case, kept unique
+    createdBy: v.optional(v.id("teamMembers")),
+  }).index("by_phraseKey", ["phraseKey"]),
+
   activities: defineTable({
     clientId: v.id("clients"),
     authorId: v.optional(v.id("teamMembers")),

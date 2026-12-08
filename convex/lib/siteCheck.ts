@@ -50,8 +50,14 @@ function visibleText(html: string): string {
     .trim();
 }
 
+/** The first team keyword found in this text, if any. */
+export function matchKeyword(text: string, keywords: string[]): string | undefined {
+  const t = text.toLowerCase();
+  return keywords.find((k) => k.trim() && t.includes(k.trim().toLowerCase()));
+}
+
 /** Judges a response that came back. `body` is the start of the page, any case. */
-export function judgeResponse(status: number, body: string, finalUrl?: string): SiteVerdict {
+export function judgeResponse(status: number, body: string, finalUrl?: string, keywords: string[] = []): SiteVerdict {
   const text = body.slice(0, 200_000).toLowerCase();
   const botWall = /just a moment|cf-chl|cf_chl|captcha|attention required/.test(text);
   if (status === 401 || status === 403 || status === 406 || status === 429 || (status >= 500 && botWall)) {
@@ -71,6 +77,8 @@ export function judgeResponse(status: number, body: string, finalUrl?: string): 
   const title = (text.match(/<title[^>]*>([\s\S]*?)<\/title>/)?.[1] ?? "").replace(/\s+/g, " ").trim();
   if (ERROR_TITLE.test(title)) return { status: "dead", note: `Error page ("${title.slice(0, 60)}")` };
   for (const [re, note] of DEAD_PAGE_SIGNS) if (re.test(text)) return { status: "dead", note };
+  const kw = matchKeyword(title + " " + visibleText(text), keywords);
+  if (kw) return { status: "dead", note: `Matched keyword "${kw}"` };
   if (COMING_SOON.test(title)) return { status: "dead", note: `Not launched ("${title.slice(0, 60)}")` };
   if (visibleText(text).length === 0 && !/<script/.test(text)) return { status: "dead", note: "Blank page" };
   return { status: "ok", note: `Working (${status})` };

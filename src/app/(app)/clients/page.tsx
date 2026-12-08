@@ -2,10 +2,10 @@
 
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
-import { useAction, useMutation } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { siteUrl } from "@convex/lib/siteCheck";
 import { ClientForm, EMPTY_CLIENT, toCreateArgs } from "@/components/clients/ClientForm";
 import { ImportDialog } from "@/components/clients/ImportDialog";
@@ -55,6 +55,7 @@ function ClientsScreen() {
   const [checking, setChecking] = useState<{ done: number; total: number } | null>(null);
   const stopChecking = useRef(false);
   const [deletingDead, setDeletingDead] = useState(false);
+  const [editingKeywords, setEditingKeywords] = useState(false);
 
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
@@ -253,6 +254,9 @@ function ClientsScreen() {
             Check websites
           </Button>
         )}
+        <Button variant="ghost" onClick={() => setEditingKeywords(true)} title="Words that mark a website as dead">
+          Dead-site keywords
+        </Button>
         {narrowed && (
           <span className="text-sm text-navy-500">
             {rows.length} of {inList.length} shown
@@ -362,6 +366,8 @@ function ClientsScreen() {
         }}
       />
 
+      <KeywordsDialog open={editingKeywords} onClose={() => setEditingKeywords(false)} />
+
       <ConfirmDialog
         open={deletingDead}
         onClose={() => setDeletingDead(false)}
@@ -427,6 +433,73 @@ function ClientsScreen() {
 }
 
 // ---------------------------------------------------------------------------
+
+/** The team's own phrases that mark a site dead (e.g. "store closed"), used by Check websites. */
+function KeywordsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const keywords = useQuery(api.sites.listKeywords, open ? {} : "skip");
+  const add = useMutation(api.sites.addKeyword);
+  const remove = useMutation(api.sites.removeKeyword);
+  const toast = useToast();
+  const [phrase, setPhrase] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!phrase.trim()) return;
+    setBusy(true);
+    try {
+      await add({ phrase });
+      setPhrase("");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't add that keyword.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Dead-site keywords"
+      description="When Check websites finds one of these in a site's title or text, or in the lead's name, it marks the site dead. Built-in checks (404, parked, for sale, password page, coming soon…) always run too."
+      footer={<Button onClick={onClose}>Done</Button>}
+    >
+      <form onSubmit={submit} className="mb-4 flex gap-2">
+        <label htmlFor="kw-new" className="sr-only">
+          New keyword
+        </label>
+        <Input
+          id="kw-new"
+          placeholder="e.g. store closed"
+          value={phrase}
+          maxLength={100}
+          onChange={(e) => setPhrase(e.target.value)}
+        />
+        <Button type="submit" variant="primary" loading={busy} disabled={phrase.trim().length < 3}>
+          Add
+        </Button>
+      </form>
+      {keywords === undefined ? (
+        <Spinner />
+      ) : keywords.length === 0 ? (
+        <p className="text-sm text-navy-500">No keywords yet.</p>
+      ) : (
+        <ul className="divide-y divide-line rounded-md border border-line">
+          {keywords.map((k) => (
+            <li key={k._id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+              <span className="min-w-0 truncate">{k.phrase}</span>
+              <Button size="sm" variant="ghost" onClick={() => remove({ id: k._id })} aria-label={`Remove ${k.phrase}`}>
+                Remove
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-3 text-xs text-navy-500">Run Check websites again after adding keywords.</p>
+    </Modal>
+  );
+}
 
 const selectClass =
   "h-10 w-full rounded-md border border-line bg-surface px-3 text-sm text-navy-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20";
