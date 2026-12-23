@@ -18,6 +18,9 @@
   "dependencies": {
     "@auth/core": "^0.41.1",
     "@convex-dev/auth": "~0.0.96",
+    "@fontsource-variable/archivo": "5.3.1",
+    "@fontsource-variable/newsreader": "5.3.1",
+    "@fontsource/ibm-plex-mono": "5.3.2",
     "convex": "^1.40.0",
     "convex-helpers": "^0.1.90",
     "next": "^16.0.0",

@@ -15,7 +15,7 @@ export default function AccountPage() {
     <div className="max-w-xl space-y-6">
       <PageHeader title="Account" />
 
-      <section className="rounded-lg border border-line bg-surface p-5">
+      <section className="panel p-5">
         <h2 className="text-sm font-semibold text-navy-900">Your details</h2>
         <dl className="mt-3 grid grid-cols-[6rem_1fr] gap-y-2 text-sm">
           <dt className="text-navy-500">Name</dt>
@@ -28,7 +28,7 @@ export default function AccountPage() {
 
       <ChangePassword />
 
-      <section className="rounded-lg border border-line bg-surface p-5">
+      <section className="panel p-5">
         <h2 className="text-sm font-semibold text-navy-900">Sign out</h2>
         <p className="mt-1 text-sm text-navy-500">Sign out on this device.</p>
         <Button className="mt-3" onClick={() => void signOut()}>
@@ -73,7 +73,7 @@ function ChangePassword() {
   }
 
   return (
-    <section className="rounded-lg border border-line bg-surface p-5">
+    <section className="panel p-5">
       <h2 className="text-sm font-semibold text-navy-900">Change password</h2>
       <p className="mt-1 text-sm text-navy-500">This also signs you out on your other devices.</p>
       <form onSubmit={onSubmit} noValidate className="mt-3 space-y-4">

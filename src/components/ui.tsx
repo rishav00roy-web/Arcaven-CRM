@@ -14,9 +14,9 @@ export function cx(...classes: Array<string | false | null | undefined>): string
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 
 const buttonStyles: Record<ButtonVariant, string> = {
-  primary: "bg-accent text-white hover:bg-accent-hover disabled:bg-accent/60",
+  primary: "bg-navy-900 text-canvas hover:bg-accent disabled:bg-navy-900/50",
   secondary:
-    "bg-surface text-navy-900 border border-line hover:bg-canvas disabled:text-navy-300",
+    "bg-white/60 text-navy-900 border border-navy-900/40 hover:bg-white disabled:border-line disabled:text-navy-300",
   ghost: "text-navy-700 hover:bg-navy-900/5 disabled:text-navy-300",
   danger: "bg-danger text-white hover:bg-danger/90 disabled:bg-danger/60",
 };
@@ -43,8 +43,8 @@ export function Button({
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cx(
-        "inline-flex items-center justify-center gap-2 rounded-md font-medium transition-colors disabled:cursor-not-allowed",
-        size === "sm" ? "h-8 px-3 text-sm" : "h-10 px-4 text-sm",
+        "inline-flex items-center justify-center gap-2 rounded-full font-medium transition-colors disabled:cursor-not-allowed",
+        size === "sm" ? "h-9 px-4 text-sm" : "h-10 px-4 text-sm",
         buttonStyles[variant],
         className,
       )}
@@ -66,7 +66,7 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
       <input
         ref={ref}
         className={cx(
-          "h-10 w-full rounded-md border border-line bg-surface px-3 text-sm text-navy-900 placeholder:text-navy-300",
+          "h-10 w-full rounded-xl border border-line bg-white/80 px-3 text-sm text-navy-900 placeholder:text-navy-500",
           "focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20",
           "aria-[invalid=true]:border-danger",
           className,
@@ -170,7 +170,7 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-line bg-surface px-6 py-14 text-center">
+    <div className="flex flex-col items-center justify-center rounded-[20px] border border-dashed border-navy-300 bg-surface/80 px-6 py-14 text-center">
       <p className="text-base font-semibold text-navy-900">{title}</p>
       {children && <div className="mt-1 max-w-sm text-sm text-navy-500">{children}</div>}
       {action && <div className="mt-5">{action}</div>}
@@ -195,7 +195,7 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
 export function PageHeader({ title, actions }: { title: string; actions?: ReactNode }) {
   return (
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-xl font-semibold tracking-tight text-navy-900">{title}</h1>
+      <h1 className="font-serif text-4xl tracking-tight text-navy-900">{title}</h1>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
@@ -203,8 +203,40 @@ export function PageHeader({ title, actions }: { title: string; actions?: ReactN
 
 export function Wordmark({ className }: { className?: string }) {
   return (
-    <span className={cx("font-semibold tracking-tight text-navy-900", className)}>
+    <span className={cx("font-serif tracking-tight text-navy-900", className)}>
       Arcaven<span className="text-accent">.</span>
     </span>
+  );
+}
+
+/** A small either/or switch, like the plan switch on arcaven.solutions. */
+export function Segmented<T extends string>({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: T;
+  onChange: (value: T) => void;
+  options: Array<{ value: T; label: string }>;
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex rounded-full border border-line bg-surface p-1">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          aria-pressed={o.value === value}
+          onClick={() => onChange(o.value)}
+          className={cx(
+            "h-8 rounded-full px-4 text-sm font-medium transition-colors",
+            o.value === value ? "bg-navy-900 text-canvas" : "text-navy-700 hover:text-accent",
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
   );
 }

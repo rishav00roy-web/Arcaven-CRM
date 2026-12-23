@@ -1,31 +1,34 @@
 @import "tailwindcss";
 
-/* Arcaven colours: navy text, #0A7AB9 accent, quiet greys. */
+/* The look of arcaven.solutions: pale blue paper, navy ink, one blue, a serif for
+   headings, a mono for numbers, and frosted panels over the koi pond. */
 @theme {
-  --color-navy-950: #071427;
-  --color-navy-900: #0b1f3a;
-  --color-navy-700: #2a3f5f;
-  --color-navy-500: #5b6b82;
-  --color-navy-300: #a7b2c2;
+  --color-navy-950: #0a1325;
+  --color-navy-900: #0f1b33;
+  --color-navy-700: #2f3d57;
+  --color-navy-500: #4d5a6e;
+  --color-navy-300: #8292aa;
 
-  --color-accent: #0a7ab9;
-  --color-accent-hover: #08669b;
-  --color-accent-soft: #e6f2f9;
+  /* Text and buttons use the site's darker blue, which reads well on paper. */
+  --color-accent: #0a6aa1;
+  --color-accent-hover: #0a7ab9;
+  --color-accent-soft: #dcebf5;
+  --color-chart: #0a7ab9;
 
-  --color-surface: #ffffff;
-  --color-canvas: #f6f8fb;
-  --color-line: #e3e8ef;
+  --color-surface: #f5f9fc;
+  --color-canvas: #e8f1f8;
+  --color-line: #c3d3e0;
 
-  --color-danger: #c4342d;
-  --color-danger-soft: #fdeceb;
-  --color-warning: #a35d00;
-  --color-warning-soft: #fff4e0;
-  --color-success: #1f7a4d;
-  --color-success-soft: #e7f5ee;
+  --color-danger: #b42318;
+  --color-danger-soft: #fbe9e7;
+  --color-warning: #8a4f00;
+  --color-warning-soft: #fdf1dc;
+  --color-success: #1b6b44;
+  --color-success-soft: #e2f3ea;
 
-  --font-sans:
-    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
-    "Noto Sans", sans-serif;
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
+  --font-serif: "Newsreader Variable", Georgia, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 }
 
 html,
@@ -38,6 +41,41 @@ body {
   color: var(--color-navy-900);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+}
+
+.font-serif {
+  font-optical-sizing: auto;
+}
+
+/* Frosted panel. Nearly solid, because people read tables on it. */
+.panel {
+  border: 1px solid rgb(255 255 255 / 0.8);
+  border-radius: 20px;
+  background: rgb(245 249 252 / 0.84);
+  -webkit-backdrop-filter: blur(10px) saturate(160%);
+  backdrop-filter: blur(10px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.95),
+    0 20px 40px -32px rgb(15 27 51 / 0.35);
+}
+
+.pond {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+
+.pond[data-ready="true"] {
+  opacity: 0.28;
+}
+
+.pond canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 /* One clear focus ring for keyboard users everywhere. */

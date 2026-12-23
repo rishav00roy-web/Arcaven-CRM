@@ -189,7 +189,7 @@ function ClientsScreen() {
     <>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="truncate text-xl font-semibold tracking-tight text-navy-900">{title}</h1>
+          <h1 className="truncate font-serif text-4xl tracking-tight text-navy-900">{title}</h1>
           <p className="text-sm text-navy-500">
             {inList.length} lead{inList.length === 1 ? "" : "s"}
             {currentList && (
@@ -429,7 +429,7 @@ function ClientsScreen() {
 // ---------------------------------------------------------------------------
 
 const selectClass =
-  "h-10 w-full rounded-md border border-line bg-surface px-3 text-sm text-navy-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20";
+  "h-10 w-full rounded-xl border border-line bg-white/80 px-3 text-sm text-navy-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20";
 
 function FilterSelect({
   id,
@@ -490,7 +490,7 @@ function FilterPanel({
       id="lead-filters"
       role="group"
       aria-label="More filters"
-      className="mb-4 rounded-lg border border-line bg-surface p-4"
+      className="mb-4 panel p-4"
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {markets.length > 0 && (
@@ -682,7 +682,7 @@ function ClientTable({
   onOpen: (id: string) => void;
 }) {
   return (
-    <div className="hidden overflow-x-auto rounded-lg border border-line bg-surface md:block">
+    <div className="hidden overflow-x-auto panel md:block">
       <table className="w-full text-left text-sm">
         <thead className="border-b border-line bg-canvas/60 text-xs text-navy-500">
           <tr>
@@ -779,7 +779,7 @@ function ClientCards({
             <Link
               href={`/clients/view/?id=${c._id}`}
               className={cx(
-                "block rounded-lg border bg-surface px-4 py-3 active:bg-canvas",
+                "block rounded-2xl border bg-surface px-4 py-3 active:bg-canvas",
                 fu === "overdue" ? "border-danger/40" : "border-line",
               )}
             >
@@ -828,7 +828,7 @@ function MobileListPicker({
         id="mobile-list"
         value={value ?? ""}
         onChange={(e) => router.push(e.target.value ? `/clients/?list=${e.target.value}` : "/clients/")}
-        className="h-10 w-full rounded-md border border-line bg-surface px-3 text-sm"
+        className="h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm"
       >
         <option value="">All clients ({total})</option>
         {lists.map((l) => (
@@ -847,7 +847,7 @@ function LoadingTable() {
     <div role="status" aria-label="Loading clients" className="space-y-3">
       <div className="h-7 w-48 animate-pulse rounded bg-line" />
       <div className="h-10 w-full max-w-md animate-pulse rounded bg-line/70" />
-      <div className="rounded-lg border border-line bg-surface">
+      <div className="panel">
         {Array.from({ length: 6 }).map((_, i) => (
           <div key={i} className="flex items-center gap-4 border-b border-line px-4 py-3.5 last:border-0">
             <div className="h-4 w-1/3 animate-pulse rounded bg-line/80" />

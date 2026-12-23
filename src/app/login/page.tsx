@@ -25,7 +25,7 @@ export default function LoginPage() {
 
   // Already signed in as a team member? Go straight to the app.
   useEffect(() => {
-    if (state.status === "ready") router.replace("/clients/");
+    if (state.status === "ready") router.replace("/dashboard/");
   }, [state.status, router]);
 
   function switchMode(next: Mode) {
@@ -71,7 +71,7 @@ export default function LoginPage() {
           <p className="mt-1 text-sm text-navy-500">CRM · team sign in</p>
         </div>
 
-        <div className="rounded-xl border border-line bg-surface p-6 shadow-sm">
+        <div className="panel p-6">
           {state.status === "not_member" ? (
             <div className="space-y-4">
               <Notice tone="warning" title="No access">
@@ -83,7 +83,7 @@ export default function LoginPage() {
             </div>
           ) : (
             <form onSubmit={onSubmit} noValidate className="space-y-4">
-              <h1 className="text-base font-semibold text-navy-900">
+              <h1 className="font-serif text-2xl text-navy-900">
                 {mode === "signIn" ? "Sign in" : "Set your password"}
               </h1>
               {mode === "signUp" && (

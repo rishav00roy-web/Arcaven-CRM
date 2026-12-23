@@ -67,3 +67,38 @@ export function EyeOffIcon(p: IconProps) {
     </Svg>
   );
 }
+
+export function ChartIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M4 20h16M7 16v-5M12 16V5M17 16v-8" />
+    </Svg>
+  );
+}
+
+export function BoardIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <rect x="4" y="4" width="4.5" height="16" rx="1.2" />
+      <rect x="10" y="4" width="4.5" height="10" rx="1.2" />
+      <rect x="16" y="4" width="4.5" height="13" rx="1.2" />
+    </Svg>
+  );
+}
+
+export function SearchIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M16 16l4 4" />
+    </Svg>
+  );
+}
+
+export function MoveIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" />
+    </Svg>
+  );
+}

@@ -98,6 +98,14 @@ After this, every change merged into `main` goes live automatically.
 
 ## Using the CRM
 
+**Dashboard** is the first page: totals, reply rate, emails per week, the funnel,
+which lists reply, website health and the follow-ups due. "My leads" counts only
+yours. The weekly chart uses each lead's latest *Emailed on* and *Replied on*
+dates, so emailing the same lead twice counts once.
+
+**Pipeline** shows every lead by status. Drag a card to another column, or use the
+round menu on the card (easier on a phone). **Ctrl K** finds any lead.
+
 **Lists.** Different kinds of leads live in their own list (for example
 "Shopify stores", "Hiring signals", "Realtors – NZ"). Lists are in the sidebar
 with their counts; click **+** next to "Lists" to make one. "All clients" shows
@@ -110,6 +118,12 @@ Instagram…) is kept as **extra details** on the lead.
 
 **Overdue follow-ups** (follow-up date before today, India time, and not Won or
 Lost) are shown in red and have their own **Overdue** filter.
+
+**Enrich** (on a lead's page) looks up the lead's domain on
+[Context.dev](https://www.context.dev) and fills only empty fields: email, phone,
+social links, industry and a short description. Each click uses credits. To turn
+it on, add `CONTEXT_DEV_API_KEY` in the Convex dashboard under **Settings →
+Environment Variables**.
 
 **Importing a Google Sheet**
 1. Open the list you want the leads in (or choose / create it during import).
@@ -233,6 +247,8 @@ src/app/login/            sign-in page
 src/app/(app)/            signed-in pages (clients, client view, account)
 src/lib/clientCsv.ts      CSV import rules and export columns
 src/components/clients/   add-client form, import dialog, list dialog
+src/lib/stats.ts          the dashboard numbers
+convex/enrich.ts          Enrich button (Context.dev)
 src/components/AppShell.tsx  sidebar / mobile bar, login check
 public/_headers           security headers (Cloudflare reads this file)
 wrangler.jsonc            Cloudflare settings: serve the ./out folder

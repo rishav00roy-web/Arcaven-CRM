@@ -2,18 +2,18 @@
 
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
-import { useMutation, useQuery } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { ActivityTimeline } from "@/components/clients/ActivityTimeline";
 import { ClientForm, toCreateArgs, type ClientFormValues } from "@/components/clients/ClientForm";
 import { ConfirmDialog, Modal } from "@/components/Modal";
-import { StatusBadge } from "@/components/StatusBadge";
 import { useToast } from "@/components/toast";
-import { Button, EmptyState, FullPageSpinner } from "@/components/ui";
+import { Button, EmptyState, FullPageSpinner, cx } from "@/components/ui";
 import { errorMessage } from "@/lib/auth";
-import { formatDate } from "@/lib/dates";
+import { followUpState, formatDate, formatShortDate, todayIST } from "@/lib/dates";
+import { daysBetween } from "@/lib/stats";
 import { CLIENT_STATUSES, STATUS_LABELS, type ClientStatus } from "@/lib/status";
 import { useLeadData, type Client } from "@/lib/useLeadData";
 
@@ -51,49 +51,57 @@ function ClientView() {
   ];
 
   return (
-    <div className="max-w-3xl">
-      <Link href={client.listId ? `/clients/?list=${client.listId}` : "/clients/"} className="text-sm text-navy-500 hover:text-accent">
+    <div className="max-w-6xl">
+      <Link
+        href={client.listId ? `/clients/?list=${client.listId}` : "/clients/"}
+        className="text-sm text-navy-500 hover:text-accent"
+      >
         ← Back to list
       </Link>
       <div className="mt-2 mb-3 flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-semibold tracking-tight text-navy-900">{client.name}</h1>
-        <StatusBadge status={client.status} />
+        <h1 className="min-w-0 break-words font-serif text-4xl tracking-tight text-navy-900">{client.name}</h1>
       </div>
 
       <ClientActions key={`actions-${client._id}`} client={client} team={team} lists={lists} />
 
-      <section className="rounded-lg border border-line bg-surface p-5">
-        <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[10rem_1fr]">
-          {rows.map(([label, value]) => (
-            <div key={label} className="contents">
-              <dt className="text-navy-500">{label}</dt>
-              <dd className="break-words text-navy-900">{value || "—"}</dd>
-            </div>
-          ))}
-        </dl>
-        {client.notes && (
-          <div className="mt-5 border-t border-line pt-4 text-sm">
-            <p className="mb-1 text-navy-500">Notes</p>
-            <p className="whitespace-pre-wrap text-navy-900">{client.notes}</p>
-          </div>
-        )}
-      </section>
+      <LeadStats client={client} />
 
-      {client.details && client.details.length > 0 && (
-        <section className="mt-4 rounded-lg border border-line bg-surface p-5">
-          <h2 className="mb-3 text-sm font-semibold text-navy-900">More details</h2>
-          <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[10rem_1fr]">
-            {client.details.map((d) => (
-              <div key={d.label} className="contents">
-                <dt className="text-navy-500">{d.label}</dt>
-                <dd className="whitespace-pre-wrap break-words text-navy-900">{d.value}</dd>
+      <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div className="min-w-0">
+          <section className="panel p-5">
+            <h2 className="mb-4 font-serif text-xl text-navy-900">Details</h2>
+            <dl className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-4 gap-y-3 text-sm">
+              {rows.map(([label, value]) => (
+                <div key={label} className="contents">
+                  <dt className="text-navy-500">{label}</dt>
+                  <dd className="break-words text-navy-900">{value || "—"}</dd>
+                </div>
+              ))}
+            </dl>
+            {client.notes && (
+              <div className="mt-5 border-t border-line pt-4 text-sm">
+                <p className="mb-1 text-navy-500">Notes</p>
+                <p className="whitespace-pre-wrap text-navy-900">{client.notes}</p>
               </div>
-            ))}
-          </dl>
-        </section>
-      )}
+            )}
+          </section>
 
-      <ActivityTimeline key={`activity-${client._id}`} clientId={client._id} />
+          {client.details && client.details.length > 0 && (
+            <section className="mt-4 panel p-5">
+              <h2 className="mb-4 font-serif text-xl text-navy-900">More details</h2>
+              <dl className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-4 gap-y-3 text-sm">
+                {client.details.map((d) => (
+                  <div key={d.label} className="contents">
+                    <dt className="text-navy-500">{d.label}</dt>
+                    <dd className="whitespace-pre-wrap break-words text-navy-900">{d.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+        </div>
+        <ActivityTimeline key={`activity-${client._id}`} clientId={client._id} />
+      </div>
     </div>
   );
 }
@@ -147,11 +155,24 @@ function ClientActions({
   const setStatus = useMutation(api.clients.setStatus);
   const update = useMutation(api.clients.update);
   const remove = useMutation(api.clients.remove);
+  const enrich = useAction(api.enrich.lead);
 
   const [busy, setBusy] = useState(false);
   // The values the form opened with; null while it is closed.
   const [editing, setEditing] = useState<ClientFormValues | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  async function runEnrich() {
+    setBusy(true);
+    try {
+      const { filled } = await enrich({ id: client._id });
+      toast.success(filled.length ? `Added: ${filled.join(", ")}` : "Nothing new found");
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function run(action: () => Promise<unknown>, done: string) {
     setBusy(true);
@@ -168,79 +189,201 @@ function ClientActions({
   const id = client._id;
 
   return (
-    <div className="mb-5 flex flex-wrap items-center gap-2">
-      <Button size="sm" variant="primary" disabled={busy} onClick={() => void run(() => markEmailed({ id }), "Marked as emailed")}>
-        Mark emailed
-      </Button>
-      <Button size="sm" disabled={busy} onClick={() => void run(() => markReplied({ id }), "Marked as replied")}>
-        Mark replied
-      </Button>
-      <label htmlFor="move-status" className="sr-only">
-        Change status
-      </label>
-      <select
-        id="move-status"
-        value={client.status}
-        disabled={busy}
-        onChange={(e) => {
-          const status = e.target.value as ClientStatus;
-          void run(() => setStatus({ id, status }), `Status: ${STATUS_LABELS[status]}`);
-        }}
-        className="h-8 rounded-md border border-line bg-surface px-2 text-sm text-navy-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
-      >
-        {CLIENT_STATUSES.map((s) => (
-          <option key={s} value={s}>
-            {STATUS_LABELS[s]}
-          </option>
-        ))}
-      </select>
-      <Button size="sm" onClick={() => setEditing(toFormValues(client))}>
-        Edit
-      </Button>
-      <Button size="sm" variant="ghost" onClick={() => setDeleting(true)}>
-        Delete
-      </Button>
+    <>
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <Button
+          size="sm"
+          variant="primary"
+          disabled={busy}
+          onClick={() => void run(() => markEmailed({ id }), "Marked as emailed")}
+        >
+          Mark emailed
+        </Button>
+        <Button size="sm" disabled={busy} onClick={() => void run(() => markReplied({ id }), "Marked as replied")}>
+          Mark replied
+        </Button>
+        <Button size="sm" onClick={() => setEditing(toFormValues(client))}>
+          Edit
+        </Button>
+        <Button
+          size="sm"
+          disabled={busy || !client.website}
+          title={client.website ? "Fills empty fields from Context.dev (uses credits)" : "Add a website first"}
+          onClick={() => void runEnrich()}
+        >
+          Enrich
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => setDeleting(true)}>
+          Delete
+        </Button>
 
-      <Modal open={editing !== null} onClose={() => setEditing(null)} title="Edit client" size="lg">
-        {editing && (
-          <ClientForm
-            initial={editing}
-            team={team}
-            lists={lists}
-            excludeId={id}
-            submitLabel="Save changes"
-            onCancel={() => setEditing(null)}
-            onSubmit={async (values) => {
-              await update({ id, ...changedFields(editing, values) });
-              setEditing(null);
-              toast.success("Changes saved");
-            }}
-          />
-        )}
-      </Modal>
+        <Modal open={editing !== null} onClose={() => setEditing(null)} title="Edit client" size="lg">
+          {editing && (
+            <ClientForm
+              initial={editing}
+              team={team}
+              lists={lists}
+              excludeId={id}
+              submitLabel="Save changes"
+              onCancel={() => setEditing(null)}
+              onSubmit={async (values) => {
+                await update({ id, ...changedFields(editing, values) });
+                setEditing(null);
+                toast.success("Changes saved");
+              }}
+            />
+          )}
+        </Modal>
 
-      <ConfirmDialog
-        open={deleting}
-        onClose={() => setDeleting(false)}
-        title={`Delete “${client.name}”?`}
-        message="The client and its activity are deleted. This can't be undone."
-        onConfirm={async () => {
-          try {
-            await remove({ id });
-          } catch (err) {
-            throw new Error(errorMessage(err));
-          }
-          toast.success("Client deleted");
-          router.replace(client.listId ? `/clients/?list=${client.listId}` : "/clients/");
-        }}
+        <ConfirmDialog
+          open={deleting}
+          onClose={() => setDeleting(false)}
+          title={`Delete “${client.name}”?`}
+          message="The client and its activity are deleted. This can't be undone."
+          onConfirm={async () => {
+            try {
+              await remove({ id });
+            } catch (err) {
+              throw new Error(errorMessage(err));
+            }
+            toast.success("Client deleted");
+            router.replace(client.listId ? `/clients/?list=${client.listId}` : "/clients/");
+          }}
+        />
+      </div>
+      <StatusSteps
+        status={client.status}
+        busy={busy}
+        onPick={(status) => void run(() => setStatus({ id, status }), `Status: ${STATUS_LABELS[status]}`)}
       />
+    </>
+  );
+}
+
+/** The way from "Not emailed" to "Won" (or "Lost"). Click a step to move the lead there. */
+function StatusSteps({
+  status,
+  busy,
+  onPick,
+}: {
+  status: ClientStatus;
+  busy: boolean;
+  onPick: (s: ClientStatus) => void;
+}) {
+  const at = CLIENT_STATUSES.indexOf(status);
+  return (
+    <div className="-mx-4 mb-4 overflow-x-auto px-4 md:mx-0 md:px-0">
+      <div
+        role="group"
+        aria-label="Status"
+        className="flex min-w-[36rem] gap-1 rounded-full border border-line bg-surface p-1"
+      >
+        {CLIENT_STATUSES.map((s, i) => {
+          const done = status !== "lost" && i < at;
+          return (
+            <button
+              key={s}
+              type="button"
+              disabled={busy}
+              aria-pressed={s === status}
+              onClick={() => s !== status && onPick(s)}
+              className={cx(
+                "h-10 flex-1 whitespace-nowrap rounded-full px-2 text-sm font-medium transition-colors",
+                s === status
+                  ? s === "lost"
+                    ? "bg-danger text-white"
+                    : "bg-navy-900 text-canvas"
+                  : done
+                    ? "bg-accent-soft text-navy-900"
+                    : "text-navy-500 hover:bg-accent-soft",
+              )}
+            >
+              {STATUS_LABELS[s]}
+            </button>
+          );
+        })}
+      </div>
     </div>
+  );
+}
+
+function LeadStats({ client: c }: { client: Client }) {
+  const today = todayIST();
+  const due = followUpState(c, today);
+  const days = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
+  const answered = c.emailedOn && c.repliedOn && c.repliedOn >= c.emailedOn;
+  const stats = [
+    { label: "Score", value: c.score ?? "–", note: c.score === undefined ? "Not scored" : "" },
+    answered
+      ? {
+          label: "Replied after",
+          value: days(daysBetween(c.emailedOn!, c.repliedOn!)),
+          note: `Replied ${formatShortDate(c.repliedOn, today)}`,
+        }
+      : {
+          label: "Last emailed",
+          value: c.emailedOn ? (c.emailedOn >= today ? "Today" : `${days(daysBetween(c.emailedOn, today))} ago`) : "–",
+          note: c.emailedOn ? formatShortDate(c.emailedOn, today) : "Not emailed yet",
+        },
+    {
+      label: "Follow up",
+      value:
+        due === "overdue"
+          ? `${days(daysBetween(c.followUpOn!, today))} late`
+          : due === "today"
+            ? "Today"
+            : formatShortDate(c.followUpOn, today) || "–",
+      note: due === "overdue" ? `Was due ${formatShortDate(c.followUpOn, today)}` : c.followUpOn ? "" : "No date set",
+      alert: due === "overdue",
+    },
+    {
+      label: "Website",
+      value: !c.website
+        ? "–"
+        : c.siteStatus === "ok"
+          ? "Working"
+          : c.siteStatus === "dead"
+            ? "Dead"
+            : c.siteStatus === "blocked"
+              ? "Blocks checks"
+              : "Not checked",
+      note: c.siteStatus === "dead" ? (c.siteNote ?? "") : (c.websiteKey ?? ""),
+      alert: c.siteStatus === "dead",
+    },
+  ];
+  return (
+    <section aria-label="Key facts" className="panel grid grid-cols-2 lg:grid-cols-4">
+      {stats.map((s) => (
+        <div
+          key={s.label}
+          className="min-w-0 border-line p-4 md:p-5 [&:nth-child(even)]:border-l [&:nth-child(n+3)]:border-t lg:[&:nth-child(n+2)]:border-l lg:[&:nth-child(n+3)]:border-t-0"
+        >
+          <p className="text-sm text-navy-500">{s.label}</p>
+          <p
+            className={cx(
+              "mt-1 font-serif text-2xl tracking-tight md:text-3xl",
+              s.alert ? "text-danger" : "text-navy-900",
+            )}
+          >
+            {s.value}
+          </p>
+          <p className="mt-1 truncate text-xs text-navy-500">{s.note || "\u00a0"}</p>
+        </div>
+      ))}
+    </section>
   );
 }
 
 function NotFound() {
   return (
-    <EmptyState title="Client not found" action={<Link href="/clients/" className="text-sm font-medium text-accent hover:underline">Back to clients</Link>}>
+    <EmptyState
+      title="Client not found"
+      action={
+        <Link href="/clients/" className="text-sm font-medium text-accent hover:underline">
+          Back to clients
+        </Link>
+      }
+    >
       It may have been deleted, or the link is wrong.
     </EmptyState>
   );

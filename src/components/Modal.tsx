@@ -48,14 +48,14 @@ export function Modal({
         if (e.target === ref.current) onClose();
       }}
       className={cx(
-        "m-auto w-[calc(100%-1.5rem)] rounded-xl border border-line bg-surface p-0 text-navy-900 shadow-xl backdrop:bg-navy-950/40",
+        "m-auto w-[calc(100%-1.5rem)] rounded-[20px] border border-line bg-surface p-0 text-navy-900 shadow-xl backdrop:bg-navy-950/40",
         size === "sm" ? "max-w-sm" : size === "lg" ? "max-w-2xl" : "max-w-lg",
       )}
     >
       {open && (
         <div className="flex max-h-[85dvh] flex-col">
           <div className="border-b border-line px-5 py-4">
-            <h2 id={titleId} className="text-base font-semibold">
+            <h2 id={titleId} className="font-serif text-xl">
               {title}
             </h2>
             {description && <div className="mt-1 text-sm text-navy-500">{description}</div>}

@@ -4,13 +4,16 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { ListNameDialog } from "@/components/clients/ListNameDialog";
-import { LogOutIcon, UserIcon, UsersIcon } from "@/components/icons";
+import { BoardIcon, ChartIcon, LogOutIcon, UserIcon, UsersIcon } from "@/components/icons";
+import { QuickSearch } from "@/components/QuickSearch";
 import { ToastProvider, useToast } from "@/components/toast";
 import { Button, FullPageSpinner, Notice, Wordmark, cx } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { useLeadData } from "@/lib/useLeadData";
 
 const NAV = [
+  { href: "/dashboard/", label: "Dashboard", Icon: ChartIcon },
+  { href: "/pipeline/", label: "Pipeline", Icon: BoardIcon },
   { href: "/clients/", label: "Clients", Icon: UsersIcon },
   { href: "/account/", label: "Account", Icon: UserIcon },
 ] as const;
@@ -69,10 +72,13 @@ function Sidebar({ name, onSignOut }: { name: string; onSignOut: () => Promise<v
   const [signingOut, setSigningOut] = useState(false);
 
   return (
-    <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-surface md:flex">
-      <div className="flex h-14 items-center gap-2 border-b border-line px-5">
-        <Wordmark className="text-lg" />
-        <span className="text-sm text-navy-500">CRM</span>
+    <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-surface/85 md:flex">
+      <div className="px-3 pt-5">
+        <div className="mb-4 flex items-baseline gap-2 px-3">
+          <Wordmark className="text-2xl" />
+          <span className="text-sm text-navy-500">CRM</span>
+        </div>
+        <QuickSearch />
       </div>
 
       <nav aria-label="Main" className="flex-1 overflow-y-auto p-3">
@@ -96,7 +102,7 @@ function Sidebar({ name, onSignOut }: { name: string; onSignOut: () => Promise<v
               setSigningOut(false);
             }
           }}
-          className="flex h-9 w-full items-center gap-3 rounded-md px-3 text-sm font-medium text-navy-700 hover:bg-canvas disabled:opacity-60"
+          className="flex h-9 w-full items-center gap-3 rounded-full px-3 text-sm font-medium text-navy-700 hover:bg-canvas disabled:opacity-60"
         >
           <LogOutIcon className="h-[18px] w-[18px]" />
           {signingOut ? "Signing out…" : "Sign out"}
@@ -119,15 +125,21 @@ function SidebarLinks({ isActive }: { isActive: (href: string) => boolean }) {
 
   const item = (active: boolean) =>
     cx(
-      "flex h-9 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors",
-      active ? "bg-accent-soft text-accent" : "text-navy-700 hover:bg-canvas",
+      "flex h-10 items-center gap-3 rounded-full px-3 text-sm font-medium transition-colors",
+      active ? "bg-navy-900 text-canvas" : "text-navy-700 hover:bg-canvas",
     );
   const count = (n: number | undefined) => (
-    <span className="ml-auto text-xs tabular-nums text-navy-500">{loading ? "" : (n ?? 0)}</span>
+    <span className="ml-auto font-mono text-xs opacity-75">{loading ? "" : (n ?? 0)}</span>
   );
 
   return (
     <>
+      {NAV.slice(0, 2).map(({ href, label, Icon }) => (
+        <Link key={href} href={href} aria-current={isActive(href) ? "page" : undefined} className={item(isActive(href))}>
+          <Icon className="h-[18px] w-[18px]" />
+          {label}
+        </Link>
+      ))}
       <Link href="/clients/" aria-current={onClients && listParam === null ? "page" : undefined} className={item(onClients && listParam === null)}>
         <UsersIcon className="h-[18px] w-[18px]" />
         All clients
@@ -135,7 +147,7 @@ function SidebarLinks({ isActive }: { isActive: (href: string) => boolean }) {
       </Link>
 
       <div className="mt-4 flex items-center justify-between px-3 pb-1">
-        <span className="text-xs font-semibold uppercase tracking-wide text-navy-500">Lists</span>
+        <span className="text-sm font-medium text-navy-500">Lists</span>
         <button
           type="button"
           onClick={() => setCreating(true)}
@@ -198,6 +210,9 @@ function MobileTopBar() {
     <header className="sticky top-0 z-20 flex h-12 items-center gap-2 border-b border-line bg-surface/95 px-4 backdrop-blur md:hidden">
       <Wordmark className="text-base" />
       <span className="text-sm text-navy-500">CRM</span>
+      <span className="ml-auto">
+        <QuickSearch compact />
+      </span>
     </header>
   );
 }
@@ -207,7 +222,7 @@ function MobileBottomNav() {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-2 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       {NAV.map(({ href, label, Icon }) => {
         const active = isActive(href);
