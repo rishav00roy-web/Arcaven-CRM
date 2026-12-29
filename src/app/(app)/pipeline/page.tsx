@@ -12,6 +12,7 @@ import { FullPageSpinner, Segmented, cx } from "@/components/ui";
 import { errorMessage, useAuth } from "@/lib/auth";
 import { followUpState, formatShortDate, todayIST } from "@/lib/dates";
 import { daysBetween } from "@/lib/stats";
+import { byImportance, formatScore } from "@/lib/score";
 import { CLIENT_STATUSES, STATUS_LABELS, type ClientStatus } from "@/lib/status";
 import { useLeadData, type Client } from "@/lib/useLeadData";
 
@@ -46,8 +47,7 @@ export default function PipelinePage() {
       out[s].sort(
         (a, b) =>
           (a.followUpOn ?? "9999").localeCompare(b.followUpOn ?? "9999") ||
-          (b.score ?? -Infinity) - (a.score ?? -Infinity) ||
-          0,
+          byImportance(a, b),
       );
     return out;
   }, [data.clients, show, list, myId, today]);
@@ -217,7 +217,7 @@ function Card({
         ) : due === "upcoming" ? (
           <span className="text-navy-500">Due {formatShortDate(c.followUpOn, today)}</span>
         ) : c.score !== undefined ? (
-          <span className="text-navy-500">Score {c.score}</span>
+          <span className="text-navy-500">Score {formatScore(c.score)}</span>
         ) : null}
         {owner && (
           <span title={owner} className="ml-auto max-w-20 truncate text-navy-700">

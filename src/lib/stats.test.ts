@@ -30,6 +30,22 @@ test("counts the funnel, weeks and follow-ups", () => {
   expect(s.site).toEqual({ ok: 0, blocked: 0, dead: 1, unchecked: 0, none: 4 });
 });
 
+test("counts leads where we know who to write to", () => {
+  const s = leadStats(
+    [
+      lead({ contactPerson: "Ana" }),
+      lead({ details: [{ label: "Founder / owner", value: "Ben (founder)" }] }),
+      lead({ contactPerson: "Cy", details: [{ label: "Ops head", value: "Di" }] }),
+      lead({ contactPerson: " ", details: [{ label: "Contact check note", value: "No name found" }] }),
+      lead({ contactPerson: "Hiring manager not named (brand of X)" }),
+      lead({}),
+    ],
+    "2026-12-23",
+    now,
+  );
+  expect(s.contacts).toBe(3);
+});
+
 test("percent has no divide by zero", () => {
   expect(percent(0, 0)).toBe("–");
   expect(percent(1, 3)).toBe("33%");

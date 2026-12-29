@@ -78,8 +78,9 @@ export default function DashboardPage() {
         </EmptyState>
       ) : (
         <div className="space-y-4">
-          <section aria-label="Totals" className="panel grid grid-cols-2 lg:grid-cols-4">
+          <section aria-label="Totals" className="panel grid grid-cols-2 lg:grid-cols-5">
             <Stat label="Leads" value={s.total} note={`${s.addedThisWeek} added in 7 days`} />
+            <Stat label="Contacts found" value={s.contacts} note={`${percent(s.contacts, s.total)} of leads`} />
             <Stat label="Emailed" value={s.emailed} note={`${percent(s.emailed, s.total)} of leads`} />
             <Stat label="Reply rate" value={percent(s.replied, s.emailed)} note={`${s.replied} replied of ${s.emailed}`} />
             <Stat label="Overdue" value={s.overdue} note={`${s.dueToday} more due today`} alert={s.overdue > 0} />
@@ -179,7 +180,7 @@ function Card({ title, note, className, children }: { title: string; note: strin
 
 function Stat({ label, value, note, alert }: { label: string; value: ReactNode; note: string; alert?: boolean }) {
   return (
-    <div className="border-line p-5 md:p-6 [&:nth-child(even)]:border-l [&:nth-child(n+3)]:border-t lg:[&:nth-child(n+2)]:border-l lg:[&:nth-child(n+3)]:border-t-0">
+    <div className="border-line p-5 md:p-6 [&:nth-child(even)]:border-l [&:nth-child(n+3)]:border-t lg:[&:nth-child(n+2)]:border-l lg:[&:nth-child(n+3)]:border-t-0 max-lg:[&:last-child:nth-child(odd)]:col-span-2">
       <p className="text-sm text-navy-500">{label}</p>
       <p className={cx("mt-1 font-serif text-4xl tracking-tight md:text-5xl", alert ? "text-danger" : "text-navy-900")}>{value}</p>
       <p className="mt-1 text-xs text-navy-500">{note}</p>

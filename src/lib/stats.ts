@@ -7,6 +7,8 @@ export type StatLead = {
   status: ClientStatus;
   listId?: string;
   website?: string;
+  contactPerson?: string;
+  details?: Array<{ label: string; value: string }>;
   emailedOn?: string;
   repliedOn?: string;
   followUpOn?: string;
@@ -35,6 +37,16 @@ export const hasReplied = (c: StatLead) =>
 export const wasEmailed = (c: StatLead) =>
   !!c.emailedOn || hasReplied(c) || c.status === "email_sent";
 
+const CONTACT_DETAILS = ["founder / owner", "ops head"];
+
+/**
+ * We know who to write to: a contact person, founder or ops head is filled in.
+ * Placeholders such as "Hiring manager not named" or "name not found" don't count.
+ */
+export const hasContact = (c: StatLead) =>
+  (!!c.contactPerson?.trim() && !/\bnot (named|found)\b/i.test(c.contactPerson)) ||
+  !!c.details?.some((d) => CONTACT_DETAILS.includes(d.label.trim().toLowerCase()) && d.value.trim());
+
 /** "17%"; a dash when there is nothing to divide by. */
 export function percent(part: number, whole: number): string {
   return whole === 0 ? "–" : `${Math.round((part / whole) * 100)}%`;
@@ -47,6 +59,7 @@ export function leadStats(leads: StatLead[], today: string, now: number = Date.n
 
   const site = { ok: 0, blocked: 0, dead: 0, unchecked: 0, none: 0 };
   const lists = new Map<string, { total: number; emailed: number; replied: number }>();
+  let contacts = 0;
   let emailed = 0;
   let replied = 0;
   let talks = 0;
@@ -59,6 +72,7 @@ export function leadStats(leads: StatLead[], today: string, now: number = Date.n
     const list = lists.get(c.listId ?? "none") ?? { total: 0, emailed: 0, replied: 0 };
     lists.set(c.listId ?? "none", list);
     list.total++;
+    if (hasContact(c)) contacts++;
     if (wasEmailed(c)) {
       emailed++;
       list.emailed++;
@@ -81,5 +95,5 @@ export function leadStats(leads: StatLead[], today: string, now: number = Date.n
     else site[c.siteStatus ?? "unchecked"]++;
   }
 
-  return { total: leads.length, emailed, replied, talks, won, overdue, dueToday, addedThisWeek, weeks, site, lists };
+  return { total: leads.length, contacts, emailed, replied, talks, won, overdue, dueToday, addedThisWeek, weeks, site, lists };
 }

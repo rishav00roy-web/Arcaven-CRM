@@ -14,6 +14,7 @@ import { Button, EmptyState, FullPageSpinner, cx } from "@/components/ui";
 import { errorMessage } from "@/lib/auth";
 import { followUpState, formatDate, formatShortDate, todayIST } from "@/lib/dates";
 import { daysBetween } from "@/lib/stats";
+import { formatScore } from "@/lib/score";
 import { CLIENT_STATUSES, STATUS_LABELS, type ClientStatus } from "@/lib/status";
 import { useLeadData, type Client } from "@/lib/useLeadData";
 
@@ -42,7 +43,7 @@ function ClientView() {
     ["Phone", client.phone],
     ["Website", client.website],
     ["Market", client.market],
-    ["Score", client.score?.toString()],
+    ["Score", client.score === undefined ? undefined : formatScore(client.score)],
     ["Owner", ownerName(client.ownerId) || undefined],
     ["Emailed on", formatDate(client.emailedOn) || undefined],
     ["Replied on", formatDate(client.repliedOn) || undefined],
@@ -313,7 +314,7 @@ function LeadStats({ client: c }: { client: Client }) {
   const days = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
   const answered = c.emailedOn && c.repliedOn && c.repliedOn >= c.emailedOn;
   const stats = [
-    { label: "Score", value: c.score ?? "–", note: c.score === undefined ? "Not scored" : "" },
+    { label: "Score", value: c.score === undefined ? "–" : formatScore(c.score), note: c.score === undefined ? "Not scored" : "" },
     answered
       ? {
           label: "Replied after",
