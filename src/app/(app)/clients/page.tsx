@@ -28,6 +28,7 @@ import {
   type LeadFilters,
   type SiteFilter,
 } from "@/lib/leadFilters";
+import { byImportance, formatScore, rankScore } from "@/lib/score";
 import { CLIENT_STATUSES, STATUS_LABELS, type ClientStatus } from "@/lib/status";
 import { useLeadData, type Client } from "@/lib/useLeadData";
 
@@ -66,7 +67,7 @@ function ClientsScreen() {
     setFiltersFor(listParam);
     setFilters(EMPTY_FILTERS);
   }
-  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "name", dir: 1 });
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "score", dir: -1 });
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -123,7 +124,7 @@ function ClientsScreen() {
         case "owner":
           return data.ownerName(c.ownerId).toLowerCase() || "￿";
         case "score":
-          return c.score ?? -Infinity;
+          return rankScore(c.score);
         default:
           return c[sort.key] ?? "￿"; // empty dates last
       }
@@ -131,7 +132,7 @@ function ClientsScreen() {
     return [...filtered].sort((a, b) => {
       const va = value(a);
       const vb = value(b);
-      return (va < vb ? -1 : va > vb ? 1 : 0) * sort.dir;
+      return (va < vb ? -1 : va > vb ? 1 : 0) * sort.dir || byImportance(a, b);
     });
   }, [searched, filter, sort, today, data]);
 
@@ -736,7 +737,7 @@ function ClientTable({
                   <FollowUp date={c.followUpOn} state={fu} today={today} />
                 </td>
                 <td className="whitespace-nowrap px-3 py-2.5 text-navy-700">{ownerName(c.ownerId) || "—"}</td>
-                {showScore && <td className="px-3 py-2.5 text-right tabular-nums text-navy-700">{c.score ?? "—"}</td>}
+                {showScore && <td className="px-3 py-2.5 text-right tabular-nums text-navy-700">{c.score === undefined ? "—" : formatScore(c.score)}</td>}
                 {showList && <td className="whitespace-nowrap px-3 py-2.5 text-navy-500">{c.listId ? listName(c.listId) : "—"}</td>}
               </tr>
             );
@@ -795,7 +796,7 @@ function ClientCards({
                 )}
                 {c.emailedOn && <span>Emailed {formatShortDate(c.emailedOn, today)}</span>}
                 {c.ownerId && <span>{ownerName(c.ownerId)}</span>}
-                {c.score !== undefined && <span>Score {c.score}</span>}
+                {c.score !== undefined && <span>Score {formatScore(c.score)}</span>}
                 {c.siteStatus === "dead" && <span className="font-medium text-danger">Site dead: {c.siteNote}</span>}
               </div>
             </Link>

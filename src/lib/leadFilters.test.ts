@@ -24,6 +24,8 @@ test("owner, min score and contact", () => {
   expect(leads.filter((l) => matchesFilters(l, { ...EMPTY_FILTERS, owner: "m2" }))).toHaveLength(1);
   expect(leads.filter((l) => matchesFilters(l, { ...EMPTY_FILTERS, minScore: "50" }))).toHaveLength(1);
   expect(leads.filter((l) => matchesFilters(l, { ...EMPTY_FILTERS, minScore: "abc" }))).toHaveLength(4);
+  // 9 is out of 10, so it passes a minimum of 85 out of 100.
+  expect(matchesFilters({ score: 9 }, { ...EMPTY_FILTERS, minScore: "85" })).toBe(true);
   expect(leads.filter((l) => matchesFilters(l, { ...EMPTY_FILTERS, contact: "any" }))).toHaveLength(2);
   expect(leads.filter((l) => matchesFilters(l, { ...EMPTY_FILTERS, contact: "none" }))).toHaveLength(2);
 });

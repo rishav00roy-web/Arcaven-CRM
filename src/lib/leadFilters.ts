@@ -4,6 +4,8 @@
  * Pure functions so they can be tested without a browser.
  */
 
+import { rankScore } from "./score";
+
 export type ContactFilter = "" | "email" | "phone" | "any" | "none";
 
 /** Website check result: "" = any, "unchecked" = has a website not checked yet, "nosite" = no website. */
@@ -68,7 +70,7 @@ export function matchesFilters(lead: FilterableLead, f: LeadFilters): boolean {
     if (f.owner === NONE ? !!lead.ownerId : lead.ownerId !== f.owner) return false;
   }
   const min = parseMinScore(f.minScore);
-  if (min !== null && (lead.score === undefined || lead.score < min)) return false;
+  if (min !== null && (lead.score === undefined || rankScore(lead.score) < rankScore(min))) return false;
 
   const hasEmail = !!norm(lead.email);
   const hasPhone = !!norm(lead.phone);
