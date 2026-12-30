@@ -9,6 +9,7 @@ import {
   websiteKey,
   type ClientStatus,
 } from "@convex/lib/constants";
+import { tenScore } from "./score";
 import { parseFlexibleDate } from "./dates";
 
 type Detail = { label: string; value: string };
@@ -84,7 +85,7 @@ export function clientsToRows(
         c.phone ?? "",
         c.website ?? "",
         c.market ?? "",
-        c.score === undefined ? "" : String(c.score),
+        c.score === undefined ? "" : String(tenScore(c.score)),
         STATUS_LABELS[c.status],
         names.owner(c.ownerId),
         c.emailedOn ?? "",

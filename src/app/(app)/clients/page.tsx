@@ -28,7 +28,7 @@ import {
   type LeadFilters,
   type SiteFilter,
 } from "@/lib/leadFilters";
-import { byImportance, formatScore, rankScore } from "@/lib/score";
+import { byImportance, tenScore, rankScore } from "@/lib/score";
 import { CLIENT_STATUSES, STATUS_LABELS, type ClientStatus } from "@/lib/status";
 import { useLeadData, type Client } from "@/lib/useLeadData";
 
@@ -544,7 +544,7 @@ function FilterPanel({
         {hasScores && (
           <div className="min-w-0">
             <label htmlFor="f-score" className="mb-1 block text-xs font-medium text-navy-500">
-              Minimum score
+              Minimum score (1 to 10)
             </label>
             <Input
               id="f-score"
@@ -737,7 +737,7 @@ function ClientTable({
                   <FollowUp date={c.followUpOn} state={fu} today={today} />
                 </td>
                 <td className="whitespace-nowrap px-3 py-2.5 text-navy-700">{ownerName(c.ownerId) || "—"}</td>
-                {showScore && <td className="px-3 py-2.5 text-right tabular-nums text-navy-700">{c.score === undefined ? "—" : formatScore(c.score)}</td>}
+                {showScore && <td className="px-3 py-2.5 text-right tabular-nums text-navy-700">{c.score === undefined ? "—" : tenScore(c.score)}</td>}
                 {showList && <td className="whitespace-nowrap px-3 py-2.5 text-navy-500">{c.listId ? listName(c.listId) : "—"}</td>}
               </tr>
             );
@@ -796,7 +796,7 @@ function ClientCards({
                 )}
                 {c.emailedOn && <span>Emailed {formatShortDate(c.emailedOn, today)}</span>}
                 {c.ownerId && <span>{ownerName(c.ownerId)}</span>}
-                {c.score !== undefined && <span>Score {formatScore(c.score)}</span>}
+                {c.score !== undefined && <span>Score {tenScore(c.score)}</span>}
                 {c.siteStatus === "dead" && <span className="font-medium text-danger">Site dead: {c.siteNote}</span>}
               </div>
             </Link>

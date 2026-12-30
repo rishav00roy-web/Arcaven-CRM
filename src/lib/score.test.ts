@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { byImportance, formatScore } from "./score";
+import { byImportance, tenScore } from "./score";
 
 test("ranks both score scales together, unscored leads last", () => {
   const leads = [
@@ -22,7 +22,6 @@ test("ranks both score scales together, unscored leads last", () => {
   ]);
 });
 
-test("shows which scale a score uses", () => {
-  expect(formatScore(7.5)).toBe("7.5/10");
-  expect(formatScore(93)).toBe("93");
+test("shows every score on 1 to 10", () => {
+  expect([100, 93, 61, 9, 7.5, 10].map(tenScore)).toEqual([10, 9.3, 6.1, 9, 7.5, 10]);
 });

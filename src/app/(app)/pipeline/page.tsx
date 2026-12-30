@@ -12,7 +12,7 @@ import { FullPageSpinner, Segmented, cx } from "@/components/ui";
 import { errorMessage, useAuth } from "@/lib/auth";
 import { followUpState, formatShortDate, todayIST } from "@/lib/dates";
 import { daysBetween } from "@/lib/stats";
-import { byImportance, formatScore } from "@/lib/score";
+import { byImportance, tenScore } from "@/lib/score";
 import { CLIENT_STATUSES, STATUS_LABELS, type ClientStatus } from "@/lib/status";
 import { useLeadData, type Client } from "@/lib/useLeadData";
 
@@ -217,7 +217,7 @@ function Card({
         ) : due === "upcoming" ? (
           <span className="text-navy-500">Due {formatShortDate(c.followUpOn, today)}</span>
         ) : c.score !== undefined ? (
-          <span className="text-navy-500">Score {formatScore(c.score)}</span>
+          <span className="text-navy-500">Score {tenScore(c.score)}</span>
         ) : null}
         {owner && (
           <span title={owner} className="ml-auto max-w-20 truncate text-navy-700">

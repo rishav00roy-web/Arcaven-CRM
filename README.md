@@ -107,7 +107,7 @@ dates, so emailing the same lead twice counts once.
 round menu on the card (easier on a phone). **Ctrl K** finds any lead.
 
 **Order.** Leads show the highest score first, and leads without a score last. Scores
-up to 10 count as "out of 10", so 9 ranks as 90. Click a column title to sort by
+run from 1 to 10. Imported scores out of 100 are divided by 10, so 93 shows as 9.3. Click a column title to sort by
 something else.
 
 **Lists.** Different kinds of leads live in their own list (for example

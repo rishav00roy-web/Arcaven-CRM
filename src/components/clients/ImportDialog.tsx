@@ -9,6 +9,7 @@ import { Button, Field, Input, Notice, cx } from "@/components/ui";
 import { errorMessage } from "@/lib/auth";
 import { planImport, type ImportPlan, type ImportRow } from "@/lib/clientCsv";
 import { parseCsv } from "@/lib/csv";
+import { tenScore } from "@/lib/score";
 import type { Client, LeadList, TeamMemberOption } from "@/lib/useLeadData";
 
 const BATCH = 100;
@@ -376,7 +377,7 @@ function Preview({
                   <td className="px-3 py-1.5">{r.name}</td>
                   <td className="px-3 py-1.5">{r.email ?? "—"}</td>
                   <td className="px-3 py-1.5">{r.website ?? "—"}</td>
-                  <td className="px-3 py-1.5">{r.score ?? "—"}</td>
+                  <td className="px-3 py-1.5">{r.score === undefined ? "—" : tenScore(r.score)}</td>
                 </tr>
               ))}
             </tbody>
