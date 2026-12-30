@@ -14,7 +14,7 @@ import { Button, EmptyState, FullPageSpinner, cx } from "@/components/ui";
 import { errorMessage } from "@/lib/auth";
 import { followUpState, formatDate, formatShortDate, todayIST } from "@/lib/dates";
 import { daysBetween } from "@/lib/stats";
-import { formatScore } from "@/lib/score";
+import { tenScore } from "@/lib/score";
 import { CLIENT_STATUSES, STATUS_LABELS, type ClientStatus } from "@/lib/status";
 import { useLeadData, type Client } from "@/lib/useLeadData";
 
@@ -43,7 +43,7 @@ function ClientView() {
     ["Phone", client.phone],
     ["Website", client.website],
     ["Market", client.market],
-    ["Score", client.score === undefined ? undefined : formatScore(client.score)],
+    ["Score", client.score === undefined ? undefined : String(tenScore(client.score))],
     ["Owner", ownerName(client.ownerId) || undefined],
     ["Emailed on", formatDate(client.emailedOn) || undefined],
     ["Replied on", formatDate(client.repliedOn) || undefined],
@@ -119,7 +119,7 @@ function toFormValues(c: Client): ClientFormValues {
     phone: c.phone ?? "",
     website: c.website ?? "",
     market: c.market ?? "",
-    score: c.score?.toString() ?? "",
+    score: c.score === undefined ? "" : String(tenScore(c.score)),
     emailedOn: c.emailedOn ?? "",
     repliedOn: c.repliedOn ?? "",
     followUpOn: c.followUpOn ?? "",
@@ -314,7 +314,7 @@ function LeadStats({ client: c }: { client: Client }) {
   const days = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
   const answered = c.emailedOn && c.repliedOn && c.repliedOn >= c.emailedOn;
   const stats = [
-    { label: "Score", value: c.score === undefined ? "–" : formatScore(c.score), note: c.score === undefined ? "Not scored" : "" },
+    { label: "Score", value: c.score === undefined ? "–" : tenScore(c.score), note: c.score === undefined ? "Not scored" : "Out of 10" },
     answered
       ? {
           label: "Replied after",

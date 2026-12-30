@@ -1,21 +1,16 @@
 /**
- * Lists were scored on two scales: Shopify leads out of 100, hot leads and YC
- * companies out of 10. Anything up to 10 is read as "out of 10", so a 9 ranks
- * as 90 instead of falling below every score out of 100.
+ * Every score is shown on one 1 to 10 scale. Shopify leads were scored out of
+ * 100, so anything above 10 is divided by 10: 93 becomes 9.3.
  */
-const outOfTen = (score: number) => score >= 0 && score <= 10;
+export function tenScore(score: number): number {
+  return score > 10 ? Math.min(10, Math.round(score) / 10) : score;
+}
 
 type Scored = { name: string; score?: number };
 
-/** Score on one 0-100 scale; leads without a score rank below all others. */
+/** For sorting: leads without a score rank below all others. */
 export function rankScore(score: number | undefined): number {
-  if (score === undefined) return -Infinity;
-  return outOfTen(score) ? score * 10 : score;
-}
-
-/** "9/10" or "93", so a mixed list still reads in order. */
-export function formatScore(score: number): string {
-  return outOfTen(score) ? `${score}/10` : String(score);
+  return score === undefined ? -Infinity : tenScore(score);
 }
 
 /** Most important lead first, then by name. */

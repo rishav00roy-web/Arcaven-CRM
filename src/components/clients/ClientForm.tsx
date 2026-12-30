@@ -73,7 +73,7 @@ export function validateClient(v: ClientFormValues): Partial<Record<keyof Client
   const errors: Partial<Record<keyof ClientFormValues, string>> = {};
   if (!v.name.trim()) errors.name = "Enter a name.";
   if (v.email.trim() && !isEmail(v.email.trim().toLowerCase())) errors.email = "This doesn't look like an email address.";
-  if (v.score.trim() && !Number.isFinite(Number(v.score))) errors.score = "Use a number, e.g. 8 or 93.";
+  if (v.score.trim() && !(Number(v.score) >= 1 && Number(v.score) <= 10)) errors.score = "Use a number from 1 to 10.";
   return errors;
 }
 
@@ -222,7 +222,7 @@ export function ClientForm({
         <Field label="Market / country" htmlFor="c-market">
           <Input id="c-market" value={values.market} onChange={(e) => set("market", e.target.value)} placeholder="US, UK, NZ…" />
         </Field>
-        <Field label="Score" htmlFor="c-score" error={errors.score}>
+        <Field label="Score (1 to 10)" htmlFor="c-score" error={errors.score}>
           <Input
             id="c-score"
             inputMode="decimal"
